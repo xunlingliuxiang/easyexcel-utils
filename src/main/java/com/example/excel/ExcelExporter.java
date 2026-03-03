@@ -7,6 +7,7 @@ import com.alibaba.excel.write.metadata.WriteTable;
 import com.alibaba.excel.write.style.column.LongestMatchColumnWidthStyleStrategy;
 import com.example.excel.config.ExcelExportConfig;
 import com.example.excel.exception.ExcelExportException;
+import com.example.excel.model.SheetData;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
@@ -233,6 +234,103 @@ public class ExcelExporter {
             if (excelWriter != null) {
                 excelWriter.finish();
             }
+        }
+    }
+
+    /**
+     * 多 Sheet 导出
+     *
+     * @param sheetDataList Sheet 数据列表
+     * @param config        导出配置
+     * @throws ExcelExportException 导出异常
+     */
+    public void exportMultiSheet(List<SheetData<?>> sheetDataList, ExcelExportConfig config)
+            throws ExcelExportException {
+        // 参数校验
+        if (sheetDataList == null || sheetDataList.isEmpty()) {
+            throw new IllegalArgumentException("Sheet 数据列表不能为 null 或空");
+        }
+        if (config == null) {
+            throw new IllegalArgumentException("导出配置不能为 null");
+        }
+        if (config.getFileName() == null || config.getFileName().trim().isEmpty()) {
+            throw new IllegalArgumentException("文件名不能为空");
+        }
+
+        // 校验每个 Sheet 数据
+        for (int i = 0; i < sheetDataList.size(); i++) {
+            SheetData<?> sheetData = sheetDataList.get(i);
+            if (sheetData == null) {
+                throw new IllegalArgumentException("Sheet 数据不能为 null，索引: " + i);
+            }
+            if (sheetData.getSheetName() == null || sheetData.getSheetName().trim().isEmpty()) {
+                throw new IllegalArgumentException("Sheet 名称不能为空，索引: " + i);
+            }
+            if (sheetData.getData() == null) {
+                throw new IllegalArgumentException("Sheet 数据列表不能为 null，Sheet 名称: " + sheetData.getSheetName());
+            }
+            if (sheetData.getDataType() == null) {
+                throw new IllegalArgumentException("Sheet 数据类型不能为 null，Sheet 名称: " + sheetData.getSheetName());
+            }
+        }
+
+        try {
+            File file = new File(config.getFileName());
+            File parentDir = file.getParentFile();
+
+            // 如果父目录不存在，创建父目录
+            if (parentDir != null && !parentDir.exists()) {
+                boolean created = parentDir.mkdirs();
+                if (!created) {
+                    log.warn("创建父目录失败: {}", parentDir.getAbsolutePath());
+                }
+            }
+
+            // 创建 ExcelWriter
+            ExcelWriter excelWriter = null;
+            try {
+                // 构建导出器
+                var excelWriterBuilder = EasyExcel.write(config.getFileName());
+                if (config.isAutoColumnWidth()) {
+                    excelWriterBuilder.registerWriteHandler(new LongestMatchColumnWidthStyleStrategy());
+                }
+                excelWriter = excelWriterBuilder.build();
+
+                // 逐个写入 Sheet
+                int sheetNo = 0;
+                for (SheetData<?> sheetData : sheetDataList) {
+                    // 创建 WriteSheet
+                    WriteSheet writeSheet = EasyExcel.writerSheet(sheetNo, sheetData.getSheetName())
+                            .head(sheetData.getDataType())
+                            .build();
+
+                    // 写入数据
+                    if (!config.isIncludeHeader()) {
+                        WriteTable writeTable = EasyExcel.writerTable().needHead(false).build();
+                        excelWriter.write(sheetData.getData(), writeSheet, writeTable);
+                    } else {
+                        excelWriter.write(sheetData.getData(), writeSheet);
+                    }
+
+                    log.debug("写入 Sheet: {}, 数据量: {}", sheetData.getSheetName(), sheetData.getData().size());
+                    sheetNo++;
+                }
+
+                log.info("多 Sheet 导出成功: {}, Sheet 数量: {}", config.getFileName(), sheetDataList.size());
+
+            } finally {
+                if (excelWriter != null) {
+                    excelWriter.finish();
+                }
+            }
+
+        } catch (Exception e) {
+            log.error("多 Sheet 导出异常: {}", config.getFileName(), e);
+            throw new ExcelExportException(
+                    ExcelExportException.ExportType.MULTI_SHEET,
+                    "导出异常: " + e.getMessage(),
+                    e
+            );
         }
     }
 }

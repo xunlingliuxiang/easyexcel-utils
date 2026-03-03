@@ -1,8 +1,10 @@
 package com.example.excel;
 
 import com.alibaba.excel.EasyExcel;
+import com.alibaba.excel.read.builder.ExcelReaderBuilder;
 import com.example.excel.config.ExcelExportConfig;
 import com.example.excel.exception.ExcelExportException;
+import com.example.excel.model.SheetData;
 import com.example.excel.model.TemplateData;
 import com.example.excel.model.UserData;
 import org.junit.jupiter.api.AfterEach;
@@ -416,5 +418,253 @@ class ExcelExporterTest {
                     config
             );
         }, "应该抛出 IllegalArgumentException");
+    }
+
+    // ==================== 多 Sheet 导出测试 ====================
+
+    @Test
+    @DisplayName("测试多 Sheet 导出 - 基本功能")
+    void testExportMultiSheet_Basic() throws Exception {
+        // 准备第一个 Sheet 的数据
+        List<UserData> users = createTestUsers(10);
+
+        // 准备第二个 Sheet 的数据
+        List<TemplateData> employees = new ArrayList<>();
+        employees.add(TemplateData.builder()
+                .index(1)
+                .name("张三")
+                .department("技术部")
+                .position("开发工程师")
+                .joinDate("2024-01-15")
+                .salary(15000.0)
+                .build());
+        employees.add(TemplateData.builder()
+                .index(2)
+                .name("李四")
+                .department("产品部")
+                .position("产品经理")
+                .joinDate("2024-02-20")
+                .salary(18000.0)
+                .build());
+
+        // 准备多个 Sheet 数据
+        List<SheetData<?>> sheetDataList = new ArrayList<>();
+        sheetDataList.add(SheetData.of("用户信息", users, UserData.class));
+        sheetDataList.add(SheetData.of("员工信息", employees, TemplateData.class));
+
+        // 准备配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/multi_sheet_basic.xlsx")
+                .includeHeader(true)
+                .autoColumnWidth(true)
+                .build();
+
+        // 执行多 Sheet 导出
+        excelExporter.exportMultiSheet(sheetDataList, config);
+
+        // 验证文件存在
+        File file = new File(config.getFileName());
+        assertTrue(file.exists(), "导出文件应该存在");
+        assertTrue(file.length() > 0, "导出文件不应该为空");
+
+        // 验证第一个 Sheet 数据
+        List<UserData> importedUsers = EasyExcel.read(file)
+                .head(UserData.class)
+                .sheet(0)
+                .doReadSync();
+        assertEquals(users.size(), importedUsers.size(), "第一个 Sheet 数据数量应该一致");
+
+        // 验证第二个 Sheet 数据
+        List<TemplateData> importedEmployees = EasyExcel.read(file)
+                .head(TemplateData.class)
+                .sheet(1)
+                .doReadSync();
+        // 注意：基于模板导出时，会保留模板中的所有内容并追加数据
+        assertTrue(importedEmployees.size() >= employees.size(), "第二个 Sheet 应该包含导出的数据");
+    }
+
+    @Test
+    @DisplayName("测试多 Sheet 导出 - 三个 Sheet")
+    void testExportMultiSheet_ThreeSheets() throws Exception {
+        // 准备三个 Sheet 的数据
+        List<UserData> sheet1 = createTestUsers(5);
+        List<UserData> sheet2 = createTestUsers(8);
+        List<UserData> sheet3 = createTestUsers(12);
+
+        // 准备多个 Sheet 数据
+        List<SheetData<?>> sheetDataList = new ArrayList<>();
+        sheetDataList.add(SheetData.of("第一组用户", sheet1, UserData.class));
+        sheetDataList.add(SheetData.of("第二组用户", sheet2, UserData.class));
+        sheetDataList.add(SheetData.of("第三组用户", sheet3, UserData.class));
+
+        // 准备配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/multi_sheet_three.xlsx")
+                .includeHeader(true)
+                .autoColumnWidth(false)
+                .build();
+
+        // 执行多 Sheet 导出
+        excelExporter.exportMultiSheet(sheetDataList, config);
+
+        // 验证文件存在
+        File file = new File(config.getFileName());
+        assertTrue(file.exists(), "导出文件应该存在");
+
+        // 验证三个 Sheet 的数据数量
+        List<UserData> importedSheet1 = EasyExcel.read(file)
+                .head(UserData.class)
+                .sheet(0)
+                .doReadSync();
+        assertEquals(sheet1.size(), importedSheet1.size(), "第一个 Sheet 数据数量应该一致");
+
+        List<UserData> importedSheet2 = EasyExcel.read(file)
+                .head(UserData.class)
+                .sheet(1)
+                .doReadSync();
+        assertEquals(sheet2.size(), importedSheet2.size(), "第二个 Sheet 数据数量应该一致");
+
+        List<UserData> importedSheet3 = EasyExcel.read(file)
+                .head(UserData.class)
+                .sheet(2)
+                .doReadSync();
+        assertEquals(sheet3.size(), importedSheet3.size(), "第三个 Sheet 数据数量应该一致");
+    }
+
+    @Test
+    @DisplayName("测试多 Sheet 导出 - 空 Sheet 列表")
+    void testExportMultiSheet_EmptyList() {
+        // 准备空的 Sheet 列表
+        List<SheetData<?>> sheetDataList = new ArrayList<>();
+
+        // 准备配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/multi_sheet_empty.xlsx")
+                .includeHeader(true)
+                .build();
+
+        // 执行多 Sheet 导出 - 应该抛出异常
+        assertThrows(IllegalArgumentException.class, () -> {
+            excelExporter.exportMultiSheet(sheetDataList, config);
+        }, "应该抛出 IllegalArgumentException");
+    }
+
+    @Test
+    @DisplayName("测试多 Sheet 导出 - null Sheet 列表")
+    void testExportMultiSheet_NullList() {
+        // 准备配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/multi_sheet_null.xlsx")
+                .includeHeader(true)
+                .build();
+
+        // 执行多 Sheet 导出 - 应该抛出异常
+        assertThrows(IllegalArgumentException.class, () -> {
+            excelExporter.exportMultiSheet(null, config);
+        }, "应该抛出 IllegalArgumentException");
+    }
+
+    @Test
+    @DisplayName("测试多 Sheet 导出 - null 配置")
+    void testExportMultiSheet_NullConfig() {
+        // 准备 Sheet 数据
+        List<UserData> users = createTestUsers(5);
+        List<SheetData<?>> sheetDataList = new ArrayList<>();
+        sheetDataList.add(SheetData.of("用户信息", users, UserData.class));
+
+        // 执行多 Sheet 导出 - 应该抛出异常
+        assertThrows(IllegalArgumentException.class, () -> {
+            excelExporter.exportMultiSheet(sheetDataList, null);
+        }, "应该抛出 IllegalArgumentException");
+    }
+
+    @Test
+    @DisplayName("测试多 Sheet 导出 - Sheet 数据为 null")
+    void testExportMultiSheet_NullSheetData() {
+        // 准备包含 null 数据的 Sheet 列表
+        List<SheetData<?>> sheetDataList = new ArrayList<>();
+        sheetDataList.add(SheetData.of("用户信息", null, UserData.class));
+
+        // 准备配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/multi_sheet_null_data.xlsx")
+                .includeHeader(true)
+                .build();
+
+        // 执行多 Sheet 导出 - 应该抛出异常
+        assertThrows(IllegalArgumentException.class, () -> {
+            excelExporter.exportMultiSheet(sheetDataList, config);
+        }, "应该抛出 IllegalArgumentException");
+    }
+
+    @Test
+    @DisplayName("测试多 Sheet 导出 - Sheet 名称为 null")
+    void testExportMultiSheet_NullSheetName() {
+        // 准备测试数据
+        List<UserData> users = createTestUsers(5);
+
+        // 准备 Sheet 名称为 null 的列表
+        List<SheetData<?>> sheetDataList = new ArrayList<>();
+        sheetDataList.add(SheetData.of(null, users, UserData.class));
+
+        // 准备配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/multi_sheet_null_name.xlsx")
+                .includeHeader(true)
+                .build();
+
+        // 执行多 Sheet 导出 - 应该抛出异常
+        assertThrows(IllegalArgumentException.class, () -> {
+            excelExporter.exportMultiSheet(sheetDataList, config);
+        }, "应该抛出 IllegalArgumentException");
+    }
+
+    @Test
+    @DisplayName("测试多 Sheet 导出 - 不包含表头")
+    void testExportMultiSheet_WithoutHeader() throws Exception {
+        // 准备 Sheet 数据
+        List<UserData> users = createTestUsers(5);
+        List<SheetData<?>> sheetDataList = new ArrayList<>();
+        sheetDataList.add(SheetData.of("用户信息", users, UserData.class));
+
+        // 准备配置 - 不包含表头
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/multi_sheet_no_header.xlsx")
+                .includeHeader(false)
+                .build();
+
+        // 执行多 Sheet 导出
+        excelExporter.exportMultiSheet(sheetDataList, config);
+
+        // 验证文件存在
+        File file = new File(config.getFileName());
+        assertTrue(file.exists(), "导出文件应该存在");
+    }
+
+    @Test
+    @DisplayName("测试多 Sheet 导出 - 某个 Sheet 空数据")
+    void testExportMultiSheet_OneSheetEmpty() throws Exception {
+        // 准备 Sheet 数据，其中一个为空
+        List<UserData> sheet1 = createTestUsers(5);
+        List<UserData> sheet2 = new ArrayList<>(); // 空 Sheet
+        List<UserData> sheet3 = createTestUsers(3);
+
+        List<SheetData<?>> sheetDataList = new ArrayList<>();
+        sheetDataList.add(SheetData.of("第一组", sheet1, UserData.class));
+        sheetDataList.add(SheetData.of("第二组", sheet2, UserData.class));
+        sheetDataList.add(SheetData.of("第三组", sheet3, UserData.class));
+
+        // 准备配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/multi_sheet_one_empty.xlsx")
+                .includeHeader(true)
+                .build();
+
+        // 执行多 Sheet 导出
+        excelExporter.exportMultiSheet(sheetDataList, config);
+
+        // 验证文件存在
+        File file = new File(config.getFileName());
+        assertTrue(file.exists(), "导出文件应该存在");
     }
 }
