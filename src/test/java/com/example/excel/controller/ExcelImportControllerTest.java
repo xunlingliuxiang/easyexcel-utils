@@ -88,7 +88,7 @@ class ExcelImportControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCount").exists())
                 .andExpect(jsonPath("$.successCount").exists())
-                .andExpect(jsonPath("$.failureCount").exists())
+                .andExpect(jsonPath("$.errorCount").exists())
                 .andReturn();
 
         // 验证结果
@@ -111,7 +111,7 @@ class ExcelImportControllerTest {
                         .file(file)
                         .param("dataClass", UserVO.class.getName())
                         .param("sheetName", "用户数据")
-                        .param("headRowNumber", "0"))
+                        .param("headRowNumber", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCount").value(3));
     }
@@ -131,7 +131,7 @@ class ExcelImportControllerTest {
                         .file(file)
                         .param("dataClass", UserVO.class.getName())
                         .param("sheetNo", "0")
-                        .param("headRowNumber", "0"))
+                        .param("headRowNumber", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCount").value(3));
     }
