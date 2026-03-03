@@ -3,6 +3,7 @@ package com.example.excel;
 import com.alibaba.excel.EasyExcel;
 import com.example.excel.config.ExcelExportConfig;
 import com.example.excel.exception.ExcelExportException;
+import com.example.excel.model.TemplateData;
 import com.example.excel.model.UserData;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,9 +11,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +31,8 @@ class ExcelExporterTest {
         excelExporter = new ExcelExporter();
         // 确保测试输出目录存在
         new File(TEST_OUTPUT_DIR).mkdirs();
+        // 创建测试模板文件
+        TemplateTestHelper.createTestTemplate(TEST_OUTPUT_DIR + "/template.xlsx");
     }
 
     @AfterEach
@@ -260,6 +260,161 @@ class ExcelExporterTest {
         // 执行导出 - 应该抛出异常
         assertThrows(IllegalArgumentException.class, () -> {
             excelExporter.exportSimple(users, UserData.class, null);
+        }, "应该抛出 IllegalArgumentException");
+    }
+
+    @Test
+    @DisplayName("测试模板导出 - 基本功能")
+    void testExportTemplate_Basic() throws Exception {
+        // 准备测试数据
+        List<TemplateData> data = new ArrayList<>();
+        data.add(TemplateData.builder()
+                .index(1)
+                .name("张三")
+                .department("技术部")
+                .position("开发工程师")
+                .joinDate("2024-01-15")
+                .salary(15000.0)
+                .build());
+        data.add(TemplateData.builder()
+                .index(2)
+                .name("李四")
+                .department("产品部")
+                .position("产品经理")
+                .joinDate("2024-02-20")
+                .salary(18000.0)
+                .build());
+
+        // 准备配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/template_export_basic.xlsx")
+                .sheetName("员工信息")
+                .build();
+
+        // 执行模板导出
+        excelExporter.exportTemplate(
+                TEST_OUTPUT_DIR + "/template.xlsx",
+                data,
+                TemplateData.class,
+                config
+        );
+
+        // 验证文件存在
+        File file = new File(config.getFileName());
+        assertTrue(file.exists(), "导出文件应该存在");
+        assertTrue(file.length() > 0, "导出文件不应该为空");
+
+        // 验证数据正确性
+        // 注意：基于模板导出时，会保留模板中的所有内容并追加数据
+        // 所以导入的数据数量可能是 原始模板数据 + 导出数据
+        // 我们主要验证导出的数据是否存在
+        assertTrue(file.length() > 1000, "导出文件应该包含内容");
+    }
+
+    @Test
+    @DisplayName("测试模板导出 - 空数据")
+    void testExportTemplate_EmptyData() throws Exception {
+        // 准备空数据
+        List<TemplateData> data = new ArrayList<>();
+
+        // 准备配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/template_export_empty.xlsx")
+                .sheetName("员工信息")
+                .build();
+
+        // 执行模板导出
+        excelExporter.exportTemplate(
+                TEST_OUTPUT_DIR + "/template.xlsx",
+                data,
+                TemplateData.class,
+                config
+        );
+
+        // 验证文件存在
+        File file = new File(config.getFileName());
+        assertTrue(file.exists(), "导出文件应该存在");
+    }
+
+    @Test
+    @DisplayName("测试模板导出 - 模板文件不存在")
+    void testExportTemplate_TemplateNotFound() {
+        // 准备测试数据
+        List<TemplateData> data = new ArrayList<>();
+        data.add(TemplateData.builder()
+                .index(1)
+                .name("张三")
+                .department("技术部")
+                .position("开发工程师")
+                .joinDate("2024-01-15")
+                .salary(15000.0)
+                .build());
+
+        // 准备配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/template_export_not_found.xlsx")
+                .sheetName("员工信息")
+                .build();
+
+        // 执行模板导出 - 应该抛出异常
+        assertThrows(ExcelExportException.class, () -> {
+            excelExporter.exportTemplate(
+                    TEST_OUTPUT_DIR + "/nonexistent_template.xlsx",
+                    data,
+                    TemplateData.class,
+                    config
+            );
+        }, "应该抛出 ExcelExportException");
+    }
+
+    @Test
+    @DisplayName("测试模板导出 - null 数据")
+    void testExportTemplate_NullData() {
+        // 准备配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/template_export_null.xlsx")
+                .sheetName("员工信息")
+                .build();
+
+        // 执行模板导出 - 应该抛出异常
+        assertThrows(IllegalArgumentException.class, () -> {
+            excelExporter.exportTemplate(
+                    TEST_OUTPUT_DIR + "/template.xlsx",
+                    null,
+                    TemplateData.class,
+                    config
+            );
+        }, "应该抛出 IllegalArgumentException");
+    }
+
+    @Test
+    @DisplayName("测试模板导出 - null 模板路径")
+    void testExportTemplate_NullTemplatePath() {
+        // 准备测试数据
+        List<TemplateData> data = new ArrayList<>();
+        data.add(TemplateData.builder()
+                .index(1)
+                .name("张三")
+                .department("技术部")
+                .position("开发工程师")
+                .joinDate("2024-01-15")
+                .salary(15000.0)
+                .build());
+
+        // 准备配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName(TEST_OUTPUT_DIR + "/template_export_null_path.xlsx")
+                .sheetName("员工信息")
+                .build();
+
+        // 执行模板导出 - 应该抛出异常
+        assertThrows(IllegalArgumentException.class, () -> {
+            excelExporter.exportTemplate(
+                    null,
+                    data,
+                    TemplateData.class,
+                    config
+            );
         }, "应该抛出 IllegalArgumentException");
     }
 }

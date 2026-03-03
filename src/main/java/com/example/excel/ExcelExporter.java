@@ -155,4 +155,84 @@ public class ExcelExporter {
                     .doWrite(data);
         }
     }
+
+    /**
+     * 基于模板导出
+     *
+     * @param templatePath 模板文件路径
+     * @param data         数据列表
+     * @param clazz        数据类型
+     * @param config       导出配置
+     * @param <T>          数据类型
+     * @throws ExcelExportException 导出异常
+     */
+    public <T> void exportTemplate(String templatePath, List<T> data, Class<T> clazz, ExcelExportConfig config)
+            throws ExcelExportException {
+        // 参数校验
+        if (templatePath == null || templatePath.trim().isEmpty()) {
+            throw new IllegalArgumentException("模板路径不能为空");
+        }
+        if (data == null) {
+            throw new IllegalArgumentException("数据列表不能为 null");
+        }
+        if (config == null) {
+            throw new IllegalArgumentException("导出配置不能为 null");
+        }
+        if (config.getFileName() == null || config.getFileName().trim().isEmpty()) {
+            throw new IllegalArgumentException("文件名不能为空");
+        }
+
+        // 检查模板文件是否存在
+        File templateFile = new File(templatePath);
+        if (!templateFile.exists()) {
+            throw new ExcelExportException(
+                    ExcelExportException.ExportType.TEMPLATE,
+                    "模板文件不存在: " + templatePath
+            );
+        }
+
+        File outputFile = new File(config.getFileName());
+        File parentDir = outputFile.getParentFile();
+
+        // 如果父目录不存在，创建父目录
+        if (parentDir != null && !parentDir.exists()) {
+            boolean created = parentDir.mkdirs();
+            if (!created) {
+                log.warn("创建父目录失败: {}", parentDir.getAbsolutePath());
+            }
+        }
+
+        // 基于模板导出
+        ExcelWriter excelWriter = null;
+        try {
+            var excelWriterBuilder = EasyExcel.write(outputFile, clazz)
+                    .withTemplate(templateFile);
+            excelWriter = excelWriterBuilder.build();
+
+            // 设置 Sheet
+            WriteSheet writeSheet;
+            if (config.getSheetName() != null && !config.getSheetName().trim().isEmpty()) {
+                writeSheet = EasyExcel.writerSheet(config.getSheetName()).build();
+            } else {
+                writeSheet = EasyExcel.writerSheet().build();
+            }
+
+            // 写入数据
+            excelWriter.write(data, writeSheet);
+
+            log.info("基于模板导出成功: {} (模板: {})", config.getFileName(), templatePath);
+
+        } catch (Exception e) {
+            log.error("基于模板导出失败: {} (模板: {})", config.getFileName(), templatePath, e);
+            throw new ExcelExportException(
+                    ExcelExportException.ExportType.TEMPLATE,
+                    "基于模板导出失败: " + e.getMessage(),
+                    e
+            );
+        } finally {
+            if (excelWriter != null) {
+                excelWriter.finish();
+            }
+        }
+    }
 }
