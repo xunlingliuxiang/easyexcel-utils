@@ -85,7 +85,7 @@ class ExcelImporterTest {
 
         // 导入数据
         ExcelImportConfig importConfig = ExcelImportConfig.builder()
-                .sheetIndex(0)
+                .sheetNo(0)
                 .headRowNumber(1)
                 .build();
 
@@ -139,7 +139,7 @@ class ExcelImporterTest {
 
         // 导入数据
         ExcelImportConfig importConfig = ExcelImportConfig.builder()
-                .sheetIndex(0)
+                .sheetNo(0)
                 .headRowNumber(1)
                 .build();
 
@@ -175,7 +175,7 @@ class ExcelImporterTest {
 
         // 导入数据
         ExcelImportConfig importConfig = ExcelImportConfig.builder()
-                .sheetIndex(0)
+                .sheetNo(0)
                 .headRowNumber(1)
                 .readBufferSize(8192)
                 .build();
@@ -216,7 +216,7 @@ class ExcelImporterTest {
 
         // 导入第一个 Sheet
         ExcelImportConfig importConfig1 = ExcelImportConfig.builder()
-                .sheetIndex(0)
+                .sheetNo(0)
                 .headRowNumber(1)
                 .build();
 
@@ -225,7 +225,7 @@ class ExcelImporterTest {
 
         // 导入第二个 Sheet
         ExcelImportConfig importConfig2 = ExcelImportConfig.builder()
-                .sheetIndex(1)
+                .sheetNo(1)
                 .headRowNumber(1)
                 .build();
 
@@ -239,7 +239,7 @@ class ExcelImporterTest {
         String testFileName = TEST_OUTPUT_DIR + "/nonexistent_file.xlsx";
 
         ExcelImportConfig importConfig = ExcelImportConfig.builder()
-                .sheetIndex(0)
+                .sheetNo(0)
                 .headRowNumber(1)
                 .build();
 
@@ -253,7 +253,7 @@ class ExcelImporterTest {
     @DisplayName("测试简单导入 - null 文件名")
     void testImportSimple_NullFileName() {
         ExcelImportConfig importConfig = ExcelImportConfig.builder()
-                .sheetIndex(0)
+                .sheetNo(0)
                 .headRowNumber(1)
                 .build();
 
@@ -269,7 +269,7 @@ class ExcelImporterTest {
         String testFileName = TEST_OUTPUT_DIR + "/test_import_null_class.xlsx";
 
         ExcelImportConfig importConfig = ExcelImportConfig.builder()
-                .sheetIndex(0)
+                .sheetNo(0)
                 .headRowNumber(1)
                 .build();
 
@@ -307,7 +307,7 @@ class ExcelImporterTest {
 
         // 导入数据（headRowNumber 设置为 0）
         ExcelImportConfig importConfig = ExcelImportConfig.builder()
-                .sheetIndex(0)
+                .sheetNo(0)
                 .headRowNumber(0)
                 .build();
 

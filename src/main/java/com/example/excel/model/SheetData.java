@@ -1,5 +1,6 @@
 package com.example.excel.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -25,12 +26,24 @@ public class SheetData<T> {
     /**
      * 数据列表
      */
+    @JsonIgnore
     private List<T> data;
 
     /**
-     * 数据类型
+     * 数据类型（全限定类名）
      */
+    private String dataClass;
+
+    /**
+     * 数据类型（运行时类型，不序列化）
+     */
+    @JsonIgnore
     private Class<T> dataType;
+
+    /**
+     * 数据 JSON 字符串（用于序列化）
+     */
+    private String dataJson;
 
     /**
      * 创建 SheetData 的便捷方法
@@ -46,6 +59,7 @@ public class SheetData<T> {
                 .sheetName(sheetName)
                 .data(data)
                 .dataType(dataType)
+                .dataClass(dataType.getName())
                 .build();
     }
 }

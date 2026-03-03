@@ -71,7 +71,7 @@ public class ExcelImporter {
             // 构建 ExcelReader
             var excelReaderBuilder = EasyExcel.read(inputStream, clazz, listener);
             excelReaderBuilder
-                    .sheet(config.getSheetIndex())
+                    .sheet(config.getSheetNo())
                     .headRowNumber(config.getHeadRowNumber())
                     .doRead();
 

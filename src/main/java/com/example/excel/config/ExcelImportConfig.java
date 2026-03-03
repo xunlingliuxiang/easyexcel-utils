@@ -1,5 +1,6 @@
 package com.example.excel.config;
 
+import com.example.excel.strategy.ValidationLevel;
 import lombok.Builder;
 import lombok.Data;
 
@@ -11,10 +12,15 @@ import lombok.Data;
 public class ExcelImportConfig {
 
     /**
+     * Sheet 名称
+     */
+    private String sheetName;
+
+    /**
      * Sheet 索引（从0开始）
      */
     @Builder.Default
-    private int sheetIndex = 0;
+    private int sheetNo = 0;
 
     /**
      * 表头行数
@@ -39,4 +45,22 @@ public class ExcelImportConfig {
      */
     @Builder.Default
     private int readBufferSize = 8192;
+
+    /**
+     * 是否跳过空行
+     */
+    @Builder.Default
+    private boolean skipEmptyRows = true;
+
+    /**
+     * 是否严格类型校验
+     */
+    @Builder.Default
+    private boolean strictTypeCheck = false;
+
+    /**
+     * 校验级别
+     */
+    @Builder.Default
+    private ValidationLevel validationLevel = ValidationLevel.BASIC;
 }

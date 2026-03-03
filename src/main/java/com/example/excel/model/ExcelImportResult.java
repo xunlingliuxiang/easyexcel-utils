@@ -46,6 +46,11 @@ public class ExcelImportResult<T> {
     private Integer errorCount;
 
     /**
+     * 文件名（批量导入时使用）
+     */
+    private String fileName;
+
+    /**
      * 构造函数（自动计算统计数据）
      *
      * @param successData 成功数据列表

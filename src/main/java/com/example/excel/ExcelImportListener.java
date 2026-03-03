@@ -4,6 +4,7 @@ import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.event.AnalysisEventListener;
 import com.example.excel.config.ExcelImportConfig;
 import com.example.excel.model.ExcelError;
+import com.example.excel.model.ExcelImportResult;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
@@ -170,5 +171,14 @@ public class ExcelImportListener<T> extends AnalysisEventListener<T> {
      */
     public boolean hasError() {
         return hasError;
+    }
+
+    /**
+     * 获取导入结果
+     *
+     * @return 导入结果
+     */
+    public ExcelImportResult<T> getImportResult() {
+        return new ExcelImportResult<>(successData, errors);
     }
 }

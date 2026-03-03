@@ -8,18 +8,18 @@ class ExcelImportConfigTest {
     @Test
     void testBuilderPattern() {
         ExcelImportConfig config = ExcelImportConfig.builder()
-            .sheetIndex(0)
+            .sheetNo(0)
             .headRowNumber(1)
             .build();
 
-        assertEquals(0, config.getSheetIndex());
+        assertEquals(0, config.getSheetNo());
         assertEquals(1, config.getHeadRowNumber());
     }
 
     @Test
     void testBuilderWithValidation() {
         ExcelImportConfig config = ExcelImportConfig.builder()
-            .sheetIndex(0)
+            .sheetNo(0)
             .strictValidation(true)
             .build();
 
@@ -32,7 +32,7 @@ class ExcelImportConfigTest {
             .build();
 
         // 验证默认值
-        assertEquals(0, config.getSheetIndex());
+        assertEquals(0, config.getSheetNo());
         assertEquals(1, config.getHeadRowNumber());
         assertFalse(config.isStrictValidation());
         assertFalse(config.isReadAll());
@@ -40,12 +40,12 @@ class ExcelImportConfigTest {
     }
 
     @Test
-    void testCustomSheetIndex() {
+    void testCustomSheetNo() {
         ExcelImportConfig config = ExcelImportConfig.builder()
-            .sheetIndex(2)
+            .sheetNo(2)
             .build();
 
-        assertEquals(2, config.getSheetIndex());
+        assertEquals(2, config.getSheetNo());
     }
 
     @Test
