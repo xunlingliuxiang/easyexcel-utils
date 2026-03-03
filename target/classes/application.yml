@@ -1,0 +1,17 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: easyexcel-utils
+
+excel:
+  template-path: classpath:templates/
+  stream-mode: true
+  batch-size: 1000
+  write-buffer-size: 8192
+  read-buffer-size: 8192
+
+logging:
+  level:
+    com.example.excel: DEBUG
