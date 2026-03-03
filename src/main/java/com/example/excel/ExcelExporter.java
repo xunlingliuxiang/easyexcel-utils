@@ -1,0 +1,158 @@
+package com.example.excel;
+
+import com.alibaba.excel.EasyExcel;
+import com.alibaba.excel.ExcelWriter;
+import com.alibaba.excel.write.metadata.WriteSheet;
+import com.alibaba.excel.write.metadata.WriteTable;
+import com.alibaba.excel.write.style.column.LongestMatchColumnWidthStyleStrategy;
+import com.example.excel.config.ExcelExportConfig;
+import com.example.excel.exception.ExcelExportException;
+import lombok.extern.slf4j.Slf4j;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * Excel 导出工具类
+ */
+@Slf4j
+public class ExcelExporter {
+
+    /**
+     * 简单导出
+     *
+     * @param data    数据列表
+     * @param clazz   数据类型
+     * @param config  导出配置
+     * @param <T>     数据类型
+     * @throws ExcelExportException 导出异常
+     */
+    public <T> void exportSimple(List<T> data, Class<T> clazz, ExcelExportConfig config) throws ExcelExportException {
+        // 参数校验
+        if (data == null) {
+            throw new IllegalArgumentException("数据列表不能为 null");
+        }
+        if (config == null) {
+            throw new IllegalArgumentException("导出配置不能为 null");
+        }
+        if (config.getFileName() == null || config.getFileName().trim().isEmpty()) {
+            throw new IllegalArgumentException("文件名不能为空");
+        }
+
+        try {
+            File file = new File(config.getFileName());
+            File parentDir = file.getParentFile();
+
+            // 如果父目录不存在，创建父目录
+            if (parentDir != null && !parentDir.exists()) {
+                boolean created = parentDir.mkdirs();
+                if (!created) {
+                    log.warn("创建父目录失败: {}", parentDir.getAbsolutePath());
+                }
+            }
+
+            // 根据流式模式选择导出方式
+            if (config.isStreamMode()) {
+                exportStream(data, clazz, config);
+            } else {
+                exportBatch(data, clazz, config);
+            }
+
+            log.info("Excel 导出成功: {}", config.getFileName());
+
+        } catch (IOException e) {
+            log.error("Excel 导出失败: {}", config.getFileName(), e);
+            throw new ExcelExportException(
+                    ExcelExportException.ExportType.SIMPLE,
+                    "导出失败: " + e.getMessage(),
+                    e
+            );
+        } catch (Exception e) {
+            log.error("Excel 导出异常: {}", config.getFileName(), e);
+            throw new ExcelExportException(
+                    ExcelExportException.ExportType.SIMPLE,
+                    "导出异常: " + e.getMessage(),
+                    e
+            );
+        }
+    }
+
+    /**
+     * 流式导出
+     *
+     * @param data    数据列表
+     * @param clazz   数据类型
+     * @param config  导出配置
+     * @param <T>     数据类型
+     * @throws IOException IO异常
+     */
+    private <T> void exportStream(List<T> data, Class<T> clazz, ExcelExportConfig config) throws IOException {
+        ExcelWriter excelWriter = null;
+        try {
+            // 创建 ExcelWriter
+            var excelWriterBuilder = EasyExcel.write(config.getFileName(), clazz);
+            if (config.isAutoColumnWidth()) {
+                excelWriterBuilder.registerWriteHandler(new LongestMatchColumnWidthStyleStrategy());
+            }
+            excelWriter = excelWriterBuilder.build();
+
+            // 创建 WriteSheet
+            WriteSheet writeSheet = EasyExcel.writerSheet(
+                    config.getSheetName() != null ? config.getSheetName() : "Sheet1"
+            ).build();
+
+            // 分批写入数据
+            int batchSize = config.getBatchSize() > 0 ? config.getBatchSize() : 1000;
+            int totalSize = data.size();
+
+            for (int i = 0; i < totalSize; i += batchSize) {
+                int endIndex = Math.min(i + batchSize, totalSize);
+                List<T> subList = data.subList(i, endIndex);
+
+                // 如果不包含表头，只在第一次写入时跳过表头
+                if (!config.isIncludeHeader() && i == 0) {
+                    WriteTable writeTable = EasyExcel.writerTable().needHead(false).build();
+                    excelWriter.write(subList, writeSheet, writeTable);
+                } else {
+                    excelWriter.write(subList, writeSheet);
+                }
+
+                log.debug("流式写入进度: {}/{}", endIndex, totalSize);
+            }
+
+        } finally {
+            if (excelWriter != null) {
+                excelWriter.finish();
+            }
+        }
+    }
+
+    /**
+     * 批量导出
+     *
+     * @param data    数据列表
+     * @param clazz   数据类型
+     * @param config  导出配置
+     * @param <T>     数据类型
+     */
+    private <T> void exportBatch(List<T> data, Class<T> clazz, ExcelExportConfig config) {
+        // 构建导出器
+        var excelWriterBuilder = EasyExcel.write(config.getFileName(), clazz);
+        if (config.isAutoColumnWidth()) {
+            excelWriterBuilder.registerWriteHandler(new LongestMatchColumnWidthStyleStrategy());
+        }
+
+        // 如果不包含表头
+        if (!config.isIncludeHeader()) {
+            excelWriterBuilder
+                    .sheet(config.getSheetName() != null ? config.getSheetName() : "Sheet1")
+                    .needHead(false)
+                    .doWrite(data);
+        } else {
+            excelWriterBuilder
+                    .sheet(config.getSheetName() != null ? config.getSheetName() : "Sheet1")
+                    .doWrite(data);
+        }
+    }
+}
