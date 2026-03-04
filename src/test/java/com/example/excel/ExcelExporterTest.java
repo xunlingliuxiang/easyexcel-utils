@@ -14,8 +14,11 @@ import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -61,7 +64,7 @@ class ExcelExporterTest {
                     .email("user" + i + "@example.com")
                     .phone("1380013800" + String.format("%02d", i % 100))
                     .age(20 + (i % 30))
-                    .registerDate(LocalDate.now().minusDays(i * 10))
+                    .registerDate(LocalDate.now().minusDays(-i))
                     .status(i % 2 == 0 ? "活跃" : "禁用")
                     .build());
         }
@@ -144,21 +147,24 @@ class ExcelExporterTest {
     @Test
     @DisplayName("测试简单导出 - 流式模式 - 大量数据")
     void testSimpleExport_StreamMode_LargeData() throws Exception {
+        Integer count = 800000;
         // 准备测试数据
-        List<UserData> users = createTestUsers(2500);
+        List<UserData> users = createTestUsers(count);
 
         // 准备配置
         ExcelExportConfig config = ExcelExportConfig.builder()
-                .fileName(TEST_OUTPUT_DIR + "/users_stream_large.xlsx")
+                .fileName( "users_stream_large.xlsx")
                 .sheetName("用户数据")
                 .streamMode(true)
                 .batchSize(500)
                 .includeHeader(true)
                 .autoColumnWidth(false)
                 .build();
-
+        long start = System.currentTimeMillis();
         // 执行导出
         excelExporter.exportSimple(users, UserData.class, config);
+        long end = System.currentTimeMillis();
+        System.out.println("导出" + count + "条数据一共耗时" + (end - start) + " ms");
 
         // 验证文件存在
         File file = new File(config.getFileName());

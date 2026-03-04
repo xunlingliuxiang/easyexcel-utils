@@ -5,3 +5,5 @@
 /target/
 ~$*.xlsx
 ~$*.xls
+/*.log
+/*.xls;xlsx;csv
