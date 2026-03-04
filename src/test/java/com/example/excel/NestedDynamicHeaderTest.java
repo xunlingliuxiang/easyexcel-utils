@@ -248,58 +248,113 @@ class NestedDynamicHeaderTest {
     }
 
     /**
-     * 创建测试数据
-     *
-     * @return 测试数据列表
-     */
-    private List<EquipmentCatalog> createTestData() {
-        List<EquipmentCatalog> data = new ArrayList<>();
 
-        // 设备1：功率和转速，每个有嵌套的 111、222 属性
-        List<EquipmentAttribute> attrs1 = new ArrayList<>();
-        attrs1.add(EquipmentAttribute.builder()
-                .attributeName("功率")
-                .attributeValue("100W")
-                .unit("瓦特")
-                .attrs(Arrays.asList(
-                        EquipmentAttr.builder()
-                                .attributeName("111")
-                                .attributeValue("200W")
-                                .unit("瓦特")
-                                .build(),
-                        EquipmentAttr.builder()
-                                .attributeName("222")
-                                .attributeValue("300W")
-                                .unit("瓦特")
-                                .build()
-                ))
-                .build());
+         * 创建测试数据
 
-        attrs1.add(EquipmentAttribute.builder()
-                .attributeName("转速")
-                .attributeValue("1200rpm")
-                .unit("转/分钟")
-                .attrs(Arrays.asList(
-                        EquipmentAttr.builder()
-                                .attributeName("111")
-                                .attributeValue("1300rpm")
-                                .unit("转/分钟")
-                                .build(),
-                        EquipmentAttr.builder()
-                                .attributeName("222")
-                                .attributeValue("1400rpm")
-                                .unit("转/分钟")
-                                .build()
-                ))
-                .build());
+         *
 
-        data.add(EquipmentCatalog.builder()
-                .equipmentId("EQ001")
-                .equipmentName("电风扇")
-                .equipmentType("家用电器")
-                .attributes(attrs1)
-                .build());
+         * @return 测试数据列表
 
-        return data;
+         */
+
+        private List<EquipmentCatalog> createTestData() {
+
+            List<EquipmentCatalog> data = new ArrayList<>();
+
+    
+
+            // 设备1：功率和转速，每个有嵌套的 111、222 属性
+
+            List<EquipmentAttribute> attrs1 = new ArrayList<>();
+
+            attrs1.add(EquipmentAttribute.builder()
+
+                    .attributeName("功率")
+
+                    .attributeValue("100W")
+
+                    .unit("瓦特")
+
+                    .attrs(Arrays.asList(
+
+                            EquipmentAttr.builder()
+
+                                    .attributeName("111")
+
+                                    .attributeValue("200W")
+
+                                    .unit("瓦特")
+
+                                    .build(),
+
+                            EquipmentAttr.builder()
+
+                                    .attributeName("222")
+
+                                    .attributeValue("300W")
+
+                                    .unit("瓦特")
+
+                                    .build()
+
+                    ))
+
+                    .build());
+
+    
+
+            attrs1.add(EquipmentAttribute.builder()
+
+                    .attributeName("转速")
+
+                    .attributeValue("1200rpm")
+
+                    .unit("转/分钟")
+
+                    .attrs(Arrays.asList(
+
+                            EquipmentAttr.builder()
+
+                                    .attributeName("111")
+
+                                    .attributeValue("1300rpm")
+
+                                    .unit("转/分钟")
+
+                                    .build(),
+
+                            EquipmentAttr.builder()
+
+                                    .attributeName("222")
+
+                                    .attributeValue("1400rpm")
+
+                                    .unit("转/分钟")
+
+                                    .build()
+
+                    ))
+
+                    .build());
+
+    
+
+            data.add(EquipmentCatalog.builder()
+
+                    .equipmentId("EQ001")
+
+                    .equipmentName("电风扇")
+
+                    .equipmentType("家用电器")
+
+                    .attributes(attrs1)
+
+                    .build());
+
+    
+
+            return data;
+
+        }
+
     }
-}
