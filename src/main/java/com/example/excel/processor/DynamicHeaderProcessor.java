@@ -349,4 +349,124 @@ public class DynamicHeaderProcessor {
             return "";
         }
     }
+
+    /**
+     * 构建多层嵌套的动态表头
+     * <p>
+     * 递归生成多层嵌套的动态表头结构。
+     * 对于有嵌套 @DynamicHeaderMapping 注解的字段，继续生成下一级表头。
+     * 对于无嵌套注解的字段，生成固定表头（后面填空）。
+     * </p>
+     *
+     * @param data        数据列表
+     * @param listField   List 字段
+     * @param currentLevel 当前层级（从0开始）
+     * @param maxLevel    最大层级
+     * @return 表头列表
+     */
+    public static List<List<String>> buildNestedHeaders(List<?> data, Field listField, int currentLevel, int maxLevel) {
+        List<List<String>> headers = new ArrayList<>();
+
+        if (data == null || data.isEmpty()) {
+            return headers;
+        }
+
+        DynamicHeaderMapping mapping = listField.getAnnotation(DynamicHeaderMapping.class);
+        String nameField = mapping.nameField();
+
+        // 获取第一个元素用于确定结构
+        Object firstItem = data.get(0);
+        Class<?> itemClass = firstItem.getClass();
+
+        // 1. 为每个动态项生成第一级表头
+        for (Object item : data) {
+            String nameValue = getFieldValue(item, nameField);
+            List<String> headerRow = new ArrayList<>();
+
+            // 添加固定列的空占位
+            for (int i = 0; i < currentLevel; i++) {
+                headerRow.add("");
+            }
+
+            headerRow.add(nameValue);
+            headers.add(headerRow);
+        }
+
+        // 2. 获取当前层级的字段
+        List<Field> currentFields = getExportFields(itemClass);
+
+        // 3. 为每个字段生成第二级表头
+        for (Field field : currentFields) {
+            ExcelProperty excelProperty = field.getAnnotation(ExcelProperty.class);
+            if (excelProperty == null) {
+                continue;
+            }
+
+            String[] headerParts = excelProperty.value();
+            String headerName = headerParts[headerParts.length - 1];
+
+            // 检查是否有嵌套的 @DynamicHeaderMapping 注解
+            DynamicHeaderMapping nestedMapping = field.getAnnotation(DynamicHeaderMapping.class);
+
+            if (nestedMapping != null && List.class.isAssignableFrom(field.getType())) {
+                // 有嵌套注解，递归生成嵌套表头
+                List<?> nestedData = collectNestedValues(data, field);
+                List<List<String>> nestedHeaders = buildNestedHeaders(
+                        nestedData,
+                        field,
+                        currentLevel + 1,
+                        nestedMapping.headerLevel()
+                );
+                headers.addAll(nestedHeaders);
+            } else {
+                // 无嵌套注解，生成固定表头（后面填空）
+                List<String> headerRow = new ArrayList<>();
+                for (int i = 0; i < currentLevel + 1; i++) {
+                    headerRow.add("");
+                }
+                headerRow.add(headerName);
+                headers.add(headerRow);
+            }
+        }
+
+        return headers;
+    }
+
+    /**
+     * 收集嵌套的动态列数据
+     *
+     * @param data  数据列表
+     * @param field 要收集的字段
+     * @return 嵌套数据列表
+     */
+    private static List<?> collectNestedValues(List<?> data, Field field) {
+        List<Object> nestedValues = new ArrayList<>();
+
+        for (Object item : data) {
+            try {
+                field.setAccessible(true);
+                Object listValue = field.get(item);
+                if (listValue instanceof List) {
+                    nestedValues.addAll((List<?>) listValue);
+                }
+            } catch (IllegalAccessException e) {
+                log.warn("无法访问字段: {}", field.getName(), e);
+            }
+        }
+
+        return nestedValues;
+    }
+
+    /**
+     * 获取要导出的字段列表
+     *
+     * @param clazz 类
+     * @return 要导出的字段列表
+     */
+    private static List<Field> getExportFields(Class<?> clazz) {
+        List<Field> fields = getAllFields(clazz);
+        return fields.stream()
+                .filter(DynamicHeaderProcessor::shouldExport)
+                .collect(Collectors.toList());
+    }
 }
