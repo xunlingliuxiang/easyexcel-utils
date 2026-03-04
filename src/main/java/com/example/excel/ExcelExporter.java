@@ -8,6 +8,7 @@ import com.alibaba.excel.write.style.column.LongestMatchColumnWidthStyleStrategy
 import com.example.excel.config.ExcelExportConfig;
 import com.example.excel.exception.ExcelExportException;
 import com.example.excel.model.SheetData;
+import com.example.excel.processor.DynamicHeaderProcessor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
@@ -329,6 +330,113 @@ public class ExcelExporter {
             throw new ExcelExportException(
                     ExcelExportException.ExportType.MULTI_SHEET,
                     "导出异常: " + e.getMessage(),
+                    e
+            );
+        }
+    }
+
+    /**
+     * 动态表头导出
+     * <p>
+     * 支持使用 @DynamicHeaderMapping 注解标记的动态列导出。
+     * 可以生成二级表头结构：第一级表头是固定列，第二级表头是动态列。
+     * </p>
+     *
+     * @param data   数据列表
+     * @param clazz  数据类型
+     * @param config 导出配置
+     * @param <T>    数据类型
+     * @throws ExcelExportException 导出异常
+     */
+    public <T> void exportWithDynamicHeaders(List<T> data, Class<T> clazz, ExcelExportConfig config)
+            throws ExcelExportException {
+        // 参数校验
+        if (data == null) {
+            throw new IllegalArgumentException("数据列表不能为 null");
+        }
+        if (config == null) {
+            throw new IllegalArgumentException("导出配置不能为 null");
+        }
+        if (config.getFileName() == null || config.getFileName().trim().isEmpty()) {
+            throw new IllegalArgumentException("文件名不能为空");
+        }
+
+        try {
+            File file = new File(config.getFileName());
+            File parentDir = file.getParentFile();
+
+            // 如果父目录不存在，创建父目录
+            if (parentDir != null && !parentDir.exists()) {
+                boolean created = parentDir.mkdirs();
+                if (!created) {
+                    log.warn("创建父目录失败: {}", parentDir.getAbsolutePath());
+                }
+            }
+
+            // 构建表头
+            List<List<String>> headers = DynamicHeaderProcessor.buildFixedHeaders(clazz);
+
+            // 添加动态列表头
+            // 获取第一个元素以确定动态列结构
+            if (!data.isEmpty()) {
+                T firstElement = data.get(0);
+                java.util.List<java.lang.reflect.Field> fields = DynamicHeaderProcessor.getAllFields(clazz);
+                for (java.lang.reflect.Field field : fields) {
+                    if (field.isAnnotationPresent(com.example.excel.annotation.DynamicHeaderMapping.class)) {
+                        try {
+                            field.setAccessible(true);
+                            Object listValue = field.get(firstElement);
+                            if (listValue instanceof List) {
+                                List<?> items = (List<?>) listValue;
+                                List<List<String>> dynamicHeaders = DynamicHeaderProcessor.buildDynamicHeaders(items, field);
+                                headers.addAll(dynamicHeaders);
+                            }
+                        } catch (IllegalAccessException e) {
+                            log.error("访问动态列字段失败: {}", field.getName(), e);
+                        }
+                        break; // 只处理第一个动态列字段
+                    }
+                }
+            }
+
+            // 扁平化数据
+            List<List<Object>> flatData = DynamicHeaderProcessor.flattenData(data, clazz);
+
+            // 创建 ExcelWriter
+            ExcelWriter excelWriter = null;
+            try {
+                var excelWriterBuilder = EasyExcel.write(config.getFileName());
+                if (config.isAutoColumnWidth()) {
+                    excelWriterBuilder.registerWriteHandler(new LongestMatchColumnWidthStyleStrategy());
+                }
+                excelWriter = excelWriterBuilder.build();
+
+                // 创建 WriteSheet
+                WriteSheet writeSheet = EasyExcel.writerSheet(
+                        config.getSheetName() != null ? config.getSheetName() : "Sheet1"
+                ).build();
+
+                // 写入表头和数据
+                if (config.isIncludeHeader() && !headers.isEmpty()) {
+                    excelWriter.write(headers, writeSheet);
+                }
+                if (!flatData.isEmpty()) {
+                    excelWriter.write(flatData, writeSheet);
+                }
+
+                log.info("动态表头导出成功: {}, 数据量: {}", config.getFileName(), data.size());
+
+            } finally {
+                if (excelWriter != null) {
+                    excelWriter.finish();
+                }
+            }
+
+        } catch (Exception e) {
+            log.error("动态表头导出失败: {}", config.getFileName(), e);
+            throw new ExcelExportException(
+                    ExcelExportException.ExportType.SIMPLE,
+                    "动态表头导出失败: " + e.getMessage(),
                     e
             );
         }
