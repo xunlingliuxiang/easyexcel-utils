@@ -43,10 +43,11 @@ class ExcelImportExceptionTest {
 
     @Test
     void testImportTypeEnumValues() {
-        assertEquals(3, ExcelImportException.ImportType.values().length);
+        assertEquals(4, ExcelImportException.ImportType.values().length);
         assertEquals("SINGLE_SHEET", ExcelImportException.ImportType.SINGLE_SHEET.name());
         assertEquals("MULTI_SHEET", ExcelImportException.ImportType.MULTI_SHEET.name());
         assertEquals("SIMPLE", ExcelImportException.ImportType.SIMPLE.name());
+        assertEquals("DYNAMIC_HEADER", ExcelImportException.ImportType.DYNAMIC_HEADER.name());
     }
 
     @Test

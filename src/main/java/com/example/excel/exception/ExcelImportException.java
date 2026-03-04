@@ -42,9 +42,10 @@ public class ExcelImportException extends ExcelException {
     }
 
     public enum ImportType {
-        SINGLE_SHEET,  // 单 Sheet 导入
-        MULTI_SHEET,   // 多 Sheet 导入
-        SIMPLE         // 简单导入
+        SINGLE_SHEET,      // 单 Sheet 导入
+        MULTI_SHEET,       // 多 Sheet 导入
+        SIMPLE,            // 简单导入
+        DYNAMIC_HEADER     // 动态表头导入
     }
 
     public enum ValidationErrorType {
