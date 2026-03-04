@@ -127,6 +127,7 @@ public class DynamicHeaderProcessor {
      * <p>
      * 将包含动态列的数据对象扁平化为单行数据。
      * 固定列数据在前，动态列数据在后。
+     * 支持多层嵌套的动态列数据。
      * </p>
      *
      * @param data  数据列表
@@ -167,7 +168,7 @@ public class DynamicHeaderProcessor {
                 }
             }
 
-            // 2. 扁平化动态列
+            // 2. 扁平化动态列（支持多层嵌套）
             for (Field field : getAllFields(clazz)) {
                 if (!field.isAnnotationPresent(DynamicHeaderMapping.class)) {
                     continue;
@@ -179,7 +180,8 @@ public class DynamicHeaderProcessor {
 
                     if (listValue instanceof List) {
                         List<?> items = (List<?>) listValue;
-                        row.addAll(flattenDynamicItems(items, field));
+                        DynamicHeaderMapping mapping = field.getAnnotation(DynamicHeaderMapping.class);
+                        row.addAll(flattenNestedItems(items, field, 1, mapping.headerLevel()));
                     } else {
                         // 如果不是列表，根据第一个元素的结构添加 null
                         Object firstListValue = field.get(firstElement);
@@ -210,6 +212,9 @@ public class DynamicHeaderProcessor {
 
     /**
      * 扁平化动态列数据
+     * <p>
+     * 用于向后兼容，调用 flattenNestedItems 方法。
+     * </p>
      *
      * @param items     动态列数据列表
      * @param listField 动态列字段
@@ -217,32 +222,67 @@ public class DynamicHeaderProcessor {
      */
     private static List<Object> flattenDynamicItems(List<?> items, Field listField) {
         DynamicHeaderMapping mapping = listField.getAnnotation(DynamicHeaderMapping.class);
-        String nameField = mapping.nameField();
+        return flattenNestedItems(items, listField, 1, mapping.headerLevel());
+    }
 
+    /**
+     * 递归扁平化嵌套的动态列数据
+     *
+     * @param items     动态列数据列表
+     * @param listField 动态列字段
+     * @param currentLevel 当前层级
+     * @param maxLevel  最大层级
+     * @return 扁平化后的动态列数据
+     */
+    private static List<Object> flattenNestedItems(List<?> items, Field listField, int currentLevel, int maxLevel) {
         List<Object> flatData = new ArrayList<>();
 
         if (items == null || items.isEmpty()) {
             return flatData;
         }
 
+        DynamicHeaderMapping mapping = listField.getAnnotation(DynamicHeaderMapping.class);
+        String nameField = mapping.nameField();
+
         Class<?> itemClass = items.get(0).getClass();
-        List<Field> itemFields = getAllFields(itemClass);
+        List<Field> itemFields = getExportFields(itemClass);
 
         // 获取要导出的字段（排除 nameField）
         List<Field> exportFields = itemFields.stream()
-                .filter(DynamicHeaderProcessor::shouldExport)
                 .filter(f -> !f.getName().equals(nameField))
                 .collect(Collectors.toList());
 
         for (Object item : items) {
             for (Field field : exportFields) {
-                try {
-                    field.setAccessible(true);
-                    Object value = field.get(item);
-                    flatData.add(value);
-                } catch (IllegalAccessException e) {
-                    log.error("访问动态项字段失败: {}", field.getName(), e);
-                    flatData.add(null);
+                DynamicHeaderMapping nestedMapping = field.getAnnotation(DynamicHeaderMapping.class);
+
+                if (nestedMapping != null && List.class.isAssignableFrom(field.getType()) && currentLevel < maxLevel) {
+                    // 有嵌套注解，递归处理
+                    try {
+                        field.setAccessible(true);
+                        Object listValue = field.get(item);
+                        if (listValue instanceof List) {
+                            List<?> nestedData = (List<?>) listValue;
+                            flatData.addAll(flattenNestedItems(
+                                    nestedData,
+                                    field,
+                                    currentLevel + 1,
+                                    nestedMapping.headerLevel()
+                            ));
+                        }
+                    } catch (IllegalAccessException e) {
+                        log.error("访问嵌套字段失败: {}", field.getName(), e);
+                    }
+                } else {
+                    // 无嵌套注解，添加固定值
+                    try {
+                        field.setAccessible(true);
+                        Object value = field.get(item);
+                        flatData.add(value);
+                    } catch (IllegalAccessException e) {
+                        log.error("访问动态项字段失败: {}", field.getName(), e);
+                        flatData.add(null);
+                    }
                 }
             }
         }
