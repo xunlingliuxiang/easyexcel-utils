@@ -32,7 +32,7 @@ import java.lang.annotation.Target;
  * @author easyexcel-utils
  * @since 1.0.0
  */
-@Target(ElementType.TYPE)
+@Target({ElementType.TYPE, ElementType.FIELD})
 @Retention(RetentionPolicy.RUNTIME)
 public @interface DynamicHeaderMapping {
 
