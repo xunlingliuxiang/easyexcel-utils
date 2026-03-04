@@ -416,16 +416,27 @@ public class DynamicHeaderUsageExample {
         List<EquipmentCatalog> data = new ArrayList<>();
 
         // 设备1
+        List<EquipmentAttr> attrList = new ArrayList<>();
+        attrList.add(EquipmentAttr.builder()
+                .attributeName("111")
+                .attributeValue("数值1")
+                .unit("单位1").build());
+        attrList.add(EquipmentAttr.builder()
+                .attributeName("222")
+                .attributeValue("数值2")
+                .unit("单位2").build());
         List<EquipmentAttribute> attrs1 = new ArrayList<>();
         attrs1.add(EquipmentAttribute.builder()
                 .attributeName("功率")
                 .attributeValue("100W")
                 .unit("瓦特")
+                .attrs(attrList)
                 .build());
         attrs1.add(EquipmentAttribute.builder()
                 .attributeName("转速")
                 .attributeValue("1200rpm")
                 .unit("转/分钟")
+                .attrs(attrList)
                 .build());
 
         data.add(EquipmentCatalog.builder()
@@ -442,11 +453,13 @@ public class DynamicHeaderUsageExample {
                 .attributeName("功率")
                 .attributeValue("1500W")
                 .unit("瓦特")
+                .attrs(attrList)
                 .build());
         attrs2.add(EquipmentAttribute.builder()
                 .attributeName("转速")
                 .attributeValue("1300rpm")
                 .unit("转/分钟")
+                .attrs(attrList)
                 .build());
 
         data.add(EquipmentCatalog.builder()
@@ -463,11 +476,13 @@ public class DynamicHeaderUsageExample {
                 .attributeName("功率")
                 .attributeValue("1100W")
                 .unit("瓦特")
+                .attrs(attrList)
                 .build());
         attrs3.add(EquipmentAttribute.builder()
                 .attributeName("转速")
                 .attributeValue("1800rpm")
                 .unit("转/分钟")
+                .attrs(attrList)
                 .build());
 
         data.add(EquipmentCatalog.builder()
@@ -515,24 +530,24 @@ public class DynamicHeaderUsageExample {
     @ContentRowHeight(18)
     public static class EquipmentCatalog {
 
-        @ExcelProperty(value = {"111","设备编号"}, index = 0)
+        @ExcelProperty(value = {"111", "222", "设备编号"}, index = 0)
         @ColumnWidth(15)
         private String equipmentId;
 
-        @ExcelProperty(value =  {"111","设备名称"}, index = 1)
+        @ExcelProperty(value = {"111", "222", "设备名称"}, index = 1)
         @ColumnWidth(20)
         private String equipmentName;
 
-        @ExcelProperty(value =  {"111","设备类型"}, index = 2)
+        @ExcelProperty(value = {"111", "333", "设备类型"}, index = 2)
         @ColumnWidth(15)
         private String equipmentType;
 
-        @ExcelProperty(value =  {"111","制造商"}, index = 3)
+        @ExcelProperty(value = {"111", "333", "制造商"}, index = 3)
         @ColumnWidth(15)
         private String manufacturer;
 
-        @DynamicHeaderMapping(nameField = "attributeName", headerLevel = 2)
         @ExcelProperty(value = "设备属性", index = 4)
+        @DynamicHeaderMapping(nameField = "attributeName", headerLevel = 2)
         private List<EquipmentAttribute> attributes;
     }
 
@@ -552,11 +567,32 @@ public class DynamicHeaderUsageExample {
         @ColumnWidth(15)
         private String attributeName;
 
+        @DynamicHeaderMapping(nameField = "attributeName", headerLevel = 3)
+        private List<EquipmentAttr> attrs;
+
         @ExcelProperty(value = "数值", index = 1)
         @ColumnWidth(15)
         private String attributeValue;
 
         @ExcelProperty(value = "单位", index = 2)
+        @ColumnWidth(10)
+        private String unit;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class EquipmentAttr {
+        @ExcelProperty(value = "名称", index = 0)
+        @ColumnWidth(15)
+        private String attributeName;
+
+        @ExcelProperty(value = "数值1", index = 1)
+        @ColumnWidth(15)
+        private String attributeValue;
+
+        @ExcelProperty(value = "单位1", index = 2)
         @ColumnWidth(10)
         private String unit;
     }
@@ -617,5 +653,167 @@ public class DynamicHeaderUsageExample {
         @ExcelProperty(value = "备注", index = 2)
         @ColumnWidth(20)
         private String itemRemark;
+    }
+
+    /**
+     * 示例6：多层嵌套动态表头导出
+     * <p>
+     * 演示如何使用嵌套的 @DynamicHeaderMapping 注解实现三级/四级动态表头。
+     * 支持固定列和多层嵌套的动态列混合使用。
+     * </p>
+     */
+    public static void example6_NestedDynamicHeaders() {
+        log.info("========== 示例6：多层嵌套动态表头导出 ==========");
+
+        // 1. 创建测试数据（多层嵌套）
+        List<NestedEquipmentCatalog> data = createNestedTestData();
+
+        // 2. 创建导出器
+        ExcelExporter exporter = new ExcelExporter();
+
+        // 3. 准备导出配置
+        ExcelExportConfig config = ExcelExportConfig.builder()
+                .fileName("nested_headers.xlsx")
+                .sheetName("设备清单")
+                .includeHeader(true)
+                .autoColumnWidth(true)
+                .build();
+
+        try {
+            // 4. 执行导出
+            exporter.exportWithDynamicHeaders(data, NestedEquipmentCatalog.class, config);
+
+            log.info("✓ 导出成功！文件路径: {}", config.getFileName());
+
+            // 5. 验证文件
+            File file = new File(config.getFileName());
+            if (file.exists()) {
+                log.info("✓ 文件大小: {} 字节", file.length());
+            }
+
+        } catch (Exception e) {
+            log.error("✗ 导出失败: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 创建多层嵌套测试数据
+     */
+    private static List<NestedEquipmentCatalog> createNestedTestData() {
+        List<NestedEquipmentCatalog> data = new ArrayList<>();
+
+        // 设备1：功率和转速，每个有嵌套的 111、222 属性
+        List<NestedEquipmentAttribute> attrs1 = new ArrayList<>();
+        attrs1.add(NestedEquipmentAttribute.builder()
+                .attributeName("功率")
+                .attributeValue("100W")
+                .unit("瓦特")
+                .attrs(Arrays.asList(
+                        NestedEquipmentAttr.builder()
+                                .attributeName("111")
+                                .attributeValue("200W")
+                                .unit("瓦特")
+                                .build(),
+                        NestedEquipmentAttr.builder()
+                                .attributeName("222")
+                                .attributeValue("300W")
+                                .unit("瓦特")
+                                .build()
+                ))
+                .build());
+
+        attrs1.add(NestedEquipmentAttribute.builder()
+                .attributeName("转速")
+                .attributeValue("1200rpm")
+                .unit("转/分钟")
+                .attrs(Arrays.asList(
+                        NestedEquipmentAttr.builder()
+                                .attributeName("111")
+                                .attributeValue("1300rpm")
+                                .unit("转/分钟")
+                                .build(),
+                        NestedEquipmentAttr.builder()
+                                .attributeName("222")
+                                .attributeValue("1400rpm")
+                                .unit("转/分钟")
+                                .build()
+                ))
+                .build());
+
+        data.add(NestedEquipmentCatalog.builder()
+                .equipmentId("EQ001")
+                .equipmentName("电风扇")
+                .equipmentType("家用电器")
+                .attributes(attrs1)
+                .build());
+
+        return data;
+    }
+
+    /**
+     * 多层嵌套设备目录模型
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @HeadRowHeight(20)
+    @ContentRowHeight(18)
+    public static class NestedEquipmentCatalog {
+
+        @ExcelProperty(value = "设备ID", index = 0)
+        @ColumnWidth(15)
+        private String equipmentId;
+
+        @ExcelProperty(value = "设备名称", index = 1)
+        @ColumnWidth(20)
+        private String equipmentName;
+
+        @ExcelProperty(value = "设备类型", index = 2)
+        @ColumnWidth(15)
+        private String equipmentType;
+
+        @DynamicHeaderMapping(nameField = "attributeName", headerLevel = 2)
+        @ExcelProperty(value = "设备属性", index = 3)
+        private List<NestedEquipmentAttribute> attributes;
+    }
+
+    /**
+     * 多层嵌套设备属性模型
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class NestedEquipmentAttribute {
+
+        private String attributeName;
+
+        @ExcelProperty(value = "数值")
+        private String attributeValue;
+
+        @ExcelProperty(value = "单位")
+        private String unit;
+
+        @DynamicHeaderMapping(nameField = "attributeName", headerLevel = 3)
+        private List<NestedEquipmentAttr> attrs;
+    }
+
+    /**
+     * 多层嵌套设备属性详情模型
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class NestedEquipmentAttr {
+
+        private String attributeName;
+
+        @ExcelProperty(value = "数值1")
+        private String attributeValue;
+
+        @ExcelProperty(value = "单位1")
+        private String unit;
     }
 }
