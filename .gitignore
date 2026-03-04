@@ -1,0 +1,5 @@
+/.idea/
+/log/
+*.class
+*.xls;xlsx;csv
+/target/
