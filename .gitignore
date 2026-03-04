@@ -1,0 +1,5 @@
+/seacran-shipBasicConfig-server/target/
+/.idea/
+/log/
+*.class
+*.xls;xlsx;csv
