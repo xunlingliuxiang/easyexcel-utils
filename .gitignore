@@ -3,3 +3,5 @@
 *.class
 *.xls;xlsx;csv
 /target/
+~$*.xlsx
+~$*.xls
