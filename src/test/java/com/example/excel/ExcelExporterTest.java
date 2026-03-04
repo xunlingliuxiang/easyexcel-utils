@@ -117,7 +117,7 @@ class ExcelExporterTest {
 
         // 准备配置
         ExcelExportConfig config = ExcelExportConfig.builder()
-                .fileName(TEST_OUTPUT_DIR + "/users_batch_small.xlsx")
+                .fileName("users_batch_small.xlsx")
                 .sheetName("用户数据")
                 .streamMode(false)
                 .includeHeader(true)

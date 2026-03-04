@@ -53,5 +53,6 @@ public class EquipmentAttribute {
      * </p>
      */
     @DynamicHeaderMapping(nameField = "attributeName", headerLevel = 3)
+    @ExcelProperty("设备属性2")
     private List<EquipmentAttr> attrs;
 }

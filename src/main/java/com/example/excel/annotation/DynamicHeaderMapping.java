@@ -50,13 +50,13 @@ public @interface DynamicHeaderMapping {
     /**
      * 表头层级
      * <p>
-     * 指定表头的层级深度，范围从 1 到 10。
+     * 指定表头的层级深度，范围从 2 到 10。
      * 值越大，表头层级越深，支持多级表头结构。
      * </p>
      *
-     * @return 表头层级，默认为 1，有效范围为 1-10
+     * @return 表头层级，默认为 2，有效范围为 2-10
      */
-    int headerLevel() default 1;
+    int headerLevel() default 2;
 
     /**
      * 包含字段列表

@@ -4,12 +4,14 @@ import com.example.excel.config.ExcelExportConfig;
 import com.example.excel.model.EquipmentAttr;
 import com.example.excel.model.EquipmentAttribute;
 import com.example.excel.model.EquipmentCatalog;
+import com.example.excel.model.EquipmentThirdAttr;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -53,7 +55,7 @@ class NestedDynamicHeaderTest {
         assertTrue(file.exists(), "导出文件应该存在");
 
         // 4. 清理
-        file.delete();
+//        file.delete();
     }
 
     /**
@@ -82,7 +84,7 @@ class NestedDynamicHeaderTest {
         assertTrue(file.exists(), "导出文件应该存在");
 
         // 清理
-        file.delete();
+//        file.delete();
     }
 
     /**
@@ -144,7 +146,7 @@ class NestedDynamicHeaderTest {
         assertTrue(file.exists(), "导出文件应该存在");
 
         // 清理
-        file.delete();
+//        file.delete();
     }
 
     /**
@@ -215,7 +217,7 @@ class NestedDynamicHeaderTest {
         assertTrue(file.exists(), "导出文件应该存在");
 
         // 清理
-        file.delete();
+//        file.delete();
     }
 
     /**
@@ -244,7 +246,7 @@ class NestedDynamicHeaderTest {
         assertTrue(file.exists(), "导出文件应该存在");
 
         // 清理
-        file.delete();
+//        file.delete();
     }
 
     /**
@@ -279,21 +281,31 @@ class NestedDynamicHeaderTest {
 
                             EquipmentAttr.builder()
 
-                                    .attributeName("111")
+                                    .attributeName("bbb")
 
-                                    .attributeValue("200W")
+                                    .attributeValue("200W1")
 
-                                    .unit("瓦特")
+                                    .unit("瓦特1")
+                                    .attrs(Collections.singletonList(EquipmentThirdAttr.builder()
+                                            .attrName("kkk")
+                                            .attrValue("400W23")
+                                            .unit("瓦特23")
+                                            .build()))
 
                                     .build(),
 
                             EquipmentAttr.builder()
 
-                                    .attributeName("222")
+                                    .attributeName("ccc")
 
-                                    .attributeValue("300W")
+                                    .attributeValue("300W1")
 
-                                    .unit("瓦特")
+                                    .unit("瓦特2")
+                                    .attrs(Collections.singletonList(EquipmentThirdAttr.builder()
+                                            .attrName("fff")
+                                            .attrValue("400W23")
+                                            .unit("瓦特23")
+                                            .build()))
 
                                     .build()
 
@@ -315,21 +327,31 @@ class NestedDynamicHeaderTest {
 
                             EquipmentAttr.builder()
 
-                                    .attributeName("111")
+                                    .attributeName("ddd")
 
-                                    .attributeValue("1300rpm")
+                                    .attributeValue("1300rpm1")
 
-                                    .unit("转/分钟")
+                                    .unit("转/分钟1")
+                                    .attrs(Collections.singletonList(EquipmentThirdAttr.builder()
+                                            .attrName("jjj")
+                                            .attrValue("1300rpm3")
+                                            .unit("转/分钟3")
+                                            .build()))
 
                                     .build(),
 
                             EquipmentAttr.builder()
 
-                                    .attributeName("222")
+                                    .attributeName("eee")
 
-                                    .attributeValue("1400rpm")
+                                    .attributeValue("1400rpm1")
 
-                                    .unit("转/分钟")
+                                    .unit("转/分钟1")
+                                    .attrs(Collections.singletonList(EquipmentThirdAttr.builder()
+                                            .attrName("zzz")
+                                            .attrValue("1300rpm4")
+                                            .unit("转/分钟4")
+                                            .build()))
 
                                     .build()
 

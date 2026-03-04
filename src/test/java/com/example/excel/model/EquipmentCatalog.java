@@ -1,6 +1,12 @@
 package com.example.excel.model;
 
+import com.alibaba.excel.annotation.ExcelIgnore;
 import com.alibaba.excel.annotation.ExcelProperty;
+import com.alibaba.excel.annotation.write.style.ContentFontStyle;
+import com.alibaba.excel.annotation.write.style.ContentStyle;
+import com.alibaba.excel.annotation.write.style.HeadFontStyle;
+import com.alibaba.excel.annotation.write.style.HeadStyle;
+import com.alibaba.excel.enums.poi.FillPatternTypeEnum;
 import com.example.excel.annotation.DynamicHeaderMapping;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -27,12 +33,19 @@ public class EquipmentCatalog {
     /**
      * 设备ID
      */
-    @ExcelProperty("设备ID")
+    @ExcelProperty(value={"设备ID","111"})
     private String equipmentId;
 
     /**
      * 设备名称
      */
+    @HeadStyle(fillPatternType = FillPatternTypeEnum.SOLID_FOREGROUND, fillForegroundColor = 14)
+    // 字符串的头字体设置成20
+    @HeadFontStyle(fontHeightInPoints = 30)
+    // 字符串的内容的背景设置成天蓝 IndexedColors.SKY_BLUE.getIndex()
+    @ContentStyle(fillPatternType = FillPatternTypeEnum.SOLID_FOREGROUND, fillForegroundColor = 40)
+    // 字符串的内容字体设置成20
+    @ContentFontStyle(fontHeightInPoints = 30)
     @ExcelProperty("设备名称")
     private String equipmentName;
 
@@ -51,5 +64,6 @@ public class EquipmentCatalog {
      * </p>
      */
     @DynamicHeaderMapping(nameField = "attributeName", headerLevel = 2)
+    @ExcelProperty("设备属性1")
     private List<EquipmentAttribute> attributes;
 }
