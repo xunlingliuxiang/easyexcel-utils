@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -401,11 +402,10 @@ public class ExcelExporter {
 
             // 扁平化数据
             List<List<Object>> flatData = DynamicHeaderProcessor.flattenData(data, clazz);
-
             // 创建 ExcelWriter
             ExcelWriter excelWriter = null;
             try {
-                var excelWriterBuilder = EasyExcel.write(config.getFileName());
+                var excelWriterBuilder = EasyExcel.write(config.getFileName()).head(headers);
                 if (config.isAutoColumnWidth()) {
                     excelWriterBuilder.registerWriteHandler(new LongestMatchColumnWidthStyleStrategy());
                 }
@@ -416,10 +416,6 @@ public class ExcelExporter {
                         config.getSheetName() != null ? config.getSheetName() : "Sheet1"
                 ).build();
 
-                // 写入表头和数据
-                if (config.isIncludeHeader() && !headers.isEmpty()) {
-                    excelWriter.write(headers, writeSheet);
-                }
                 if (!flatData.isEmpty()) {
                     excelWriter.write(flatData, writeSheet);
                 }

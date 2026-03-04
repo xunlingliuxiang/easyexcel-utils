@@ -56,7 +56,7 @@ public class DynamicHeaderUsageExample {
 
         // 3. 准备导出配置
         ExcelExportConfig config = ExcelExportConfig.builder()
-                .fileName("equipment_catalog.xlsx")
+                .fileName("equipment_catalog1.xlsx")
                 .sheetName("设备目录清单")
                 .includeHeader(true)
                 .autoColumnWidth(true)
@@ -391,16 +391,16 @@ public class DynamicHeaderUsageExample {
         example1_EquipmentCatalogExport();
         System.out.println();
 
-        example2_ExcelIgnoreField();
-        System.out.println();
-
-        example3_VariableDynamicColumns();
-        System.out.println();
-
-        example4_ExportImportCycle();
-        System.out.println();
-
-        example5_EmptyDataHandling();
+//        example2_ExcelIgnoreField();
+//        System.out.println();
+//
+//        example3_VariableDynamicColumns();
+//        System.out.println();
+//
+//        example4_ExportImportCycle();
+//        System.out.println();
+//
+//        example5_EmptyDataHandling();
 
         log.info("========================================");
         log.info("所有示例运行完成！");
@@ -444,14 +444,9 @@ public class DynamicHeaderUsageExample {
                 .unit("瓦特")
                 .build());
         attrs2.add(EquipmentAttribute.builder()
-                .attributeName("容量")
-                .attributeValue("5.0L")
-                .unit("升")
-                .build());
-        attrs2.add(EquipmentAttribute.builder()
-                .attributeName("电压")
-                .attributeValue("220V")
-                .unit("伏特")
+                .attributeName("转速")
+                .attributeValue("1300rpm")
+                .unit("转/分钟")
                 .build());
 
         data.add(EquipmentCatalog.builder()
@@ -465,14 +460,14 @@ public class DynamicHeaderUsageExample {
         // 设备3
         List<EquipmentAttribute> attrs3 = new ArrayList<>();
         attrs3.add(EquipmentAttribute.builder()
-                .attributeName("制冷量")
-                .attributeValue("3500W")
+                .attributeName("功率")
+                .attributeValue("1100W")
                 .unit("瓦特")
                 .build());
         attrs3.add(EquipmentAttribute.builder()
-                .attributeName("能效等级")
-                .attributeValue("一级")
-                .unit("")
+                .attributeName("转速")
+                .attributeValue("1800rpm")
+                .unit("转/分钟")
                 .build());
 
         data.add(EquipmentCatalog.builder()
@@ -520,19 +515,19 @@ public class DynamicHeaderUsageExample {
     @ContentRowHeight(18)
     public static class EquipmentCatalog {
 
-        @ExcelProperty(value = "设备编号", index = 0)
+        @ExcelProperty(value = {"111","设备编号"}, index = 0)
         @ColumnWidth(15)
         private String equipmentId;
 
-        @ExcelProperty(value = "设备名称", index = 1)
+        @ExcelProperty(value =  {"111","设备名称"}, index = 1)
         @ColumnWidth(20)
         private String equipmentName;
 
-        @ExcelProperty(value = "设备类型", index = 2)
+        @ExcelProperty(value =  {"111","设备类型"}, index = 2)
         @ColumnWidth(15)
         private String equipmentType;
 
-        @ExcelProperty(value = "制造商", index = 3)
+        @ExcelProperty(value =  {"111","制造商"}, index = 3)
         @ColumnWidth(15)
         private String manufacturer;
 
