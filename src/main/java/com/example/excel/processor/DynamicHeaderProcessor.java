@@ -72,6 +72,7 @@ public class DynamicHeaderProcessor {
      * <p>
      * 跳过标记为 @DynamicHeaderMapping 的字段，只构建普通字段的表头。
      * 支持多级表头（@ExcelProperty 的 value 数组）。
+     * 对于动态表头模式，固定列使用 "固定信息" 作为第一级表头。
      * </p>
      *
      * @param clazz 数据类
@@ -79,6 +80,15 @@ public class DynamicHeaderProcessor {
      */
     public static List<List<String>> buildFixedHeaders(Class<?> clazz) {
         List<List<String>> headers = new ArrayList<>();
+
+        // 检查是否有动态列
+        boolean hasDynamicColumn = false;
+        for (Field field : getAllFields(clazz)) {
+            if (field.isAnnotationPresent(DynamicHeaderMapping.class)) {
+                hasDynamicColumn = true;
+                break;
+            }
+        }
 
         for (Field field : getAllFields(clazz)) {
             // 跳过动态列字段
@@ -96,8 +106,15 @@ public class DynamicHeaderProcessor {
 
             // 构建表头列表
             List<String> headerList = new ArrayList<>();
-            for (String part : headerParts) {
-                headerList.add(part);
+
+            // 如果有动态列，固定列需要第一级表头
+            if (hasDynamicColumn && headerParts.length == 1) {
+                headerList.add("基本信息");
+                headerList.add(headerParts[0]);
+            } else {
+                for (String part : headerParts) {
+                    headerList.add(part);
+                }
             }
 
             headers.add(headerList);

@@ -4,6 +4,7 @@ import com.alibaba.excel.EasyExcel;
 import com.example.excel.ExcelExporter;
 import com.example.excel.config.ExcelExportConfig;
 import com.example.excel.exception.ExcelExportException;
+import com.example.excel.model.DynamicHeaderExportRequest;
 import com.example.excel.model.ExcelExportRequest;
 import com.example.excel.model.SheetDataDTO;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -243,5 +244,77 @@ public class ExcelExportController {
     private void exportWithTemplate(String templatePath, List<?> data, Class<?> clazz, ExcelExportConfig config)
             throws ExcelExportException {
         excelExporter.exportTemplate(templatePath, (List) data, clazz, config);
+    }
+
+    /**
+     * 动态表头导出
+     *
+     * @param request  导出请求
+     * @param response HTTP 响应
+     */
+    @PostMapping("/dynamic-headers")
+    @Operation(summary = "动态表头导出", description = "使用动态表头注解导出数据，支持二级表头结构")
+    public void exportWithDynamicHeaders(
+            @Parameter(description = "动态表头导出请求") @RequestBody DynamicHeaderExportRequest request,
+            HttpServletResponse response) throws IOException {
+
+        log.info("收到动态表头导出请求，文件名: {}, 数据类型: {}", request.getFileName(), request.getDataClass());
+
+        try {
+            // 解析数据类型
+            Class<?> dataClass = Class.forName(request.getDataClass());
+
+            // 解析数据
+            List<?> data = objectMapper.readValue(request.getData(), new TypeReference<List<?>>() {
+            });
+
+            // 临时文件路径
+            String tempFilePath = System.getProperty("java.io.tmpdir") + "/temp_dynamic_export_" + System.currentTimeMillis() + ".xlsx";
+            ExcelExportConfig exportConfig = ExcelExportConfig.builder()
+                    .fileName(tempFilePath)
+                    .sheetName(request.getSheetName())
+                    .includeHeader(request.getIncludeHeader() != null ? request.getIncludeHeader() : true)
+                    .autoColumnWidth(request.getAutoColumnWidth() != null ? request.getAutoColumnWidth() : true)
+                    .build();
+
+            // 执行动态表头导出（使用反射）
+            exportDynamicHeaders(data, dataClass, exportConfig);
+
+            // 设置响应头
+            setResponseHeaders(response, request.getFileName());
+
+            // 读取临时文件并写入响应
+            try (OutputStream outputStream = response.getOutputStream()) {
+                java.nio.file.Files.copy(
+                        java.nio.file.Paths.get(tempFilePath),
+                        outputStream
+                );
+            }
+
+            // 删除临时文件
+            java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get(tempFilePath));
+
+            log.info("动态表头导出成功，文件名: {}, 数据量: {}", request.getFileName(), data.size());
+
+        } catch (ClassNotFoundException e) {
+            log.error("数据类型不存在: {}", request.getDataClass(), e);
+            throw new IllegalArgumentException("数据类型不存在: " + request.getDataClass());
+        } catch (Exception e) {
+            log.error("动态表头导出失败", e);
+            throw new ExcelExportException(
+                    ExcelExportException.ExportType.SIMPLE,
+                    "动态表头导出失败: " + e.getMessage(),
+                    e
+            );
+        }
+    }
+
+    /**
+     * 动态表头导出（辅助方法）
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void exportDynamicHeaders(List<?> data, Class<?> clazz, ExcelExportConfig config)
+            throws ExcelExportException {
+        excelExporter.exportWithDynamicHeaders((List) data, clazz, config);
     }
 }
