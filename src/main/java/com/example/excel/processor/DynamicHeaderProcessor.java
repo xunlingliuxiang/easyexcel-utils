@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.lang.reflect.Field;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -123,6 +124,54 @@ public class DynamicHeaderProcessor {
     }
 
     /**
+     * 字段缓存，避免重复查找
+     */
+    private static final Map<String, Field> FIELD_CACHE = new ConcurrentHashMap<>();
+
+    /**
+     * 获取并缓存 nameField
+     */
+    private static Field getCachedNameField(Class<?> clazz, String nameFieldName) {
+        String cacheKey = clazz.getName() + "." + nameFieldName;
+        return FIELD_CACHE.computeIfAbsent(cacheKey, k -> {
+            List<Field> fields = getAllFields(clazz);
+            return fields.stream()
+                    .filter(f -> f.getName().equals(nameFieldName))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "未找到 nameField: " + nameFieldName + " 在类: " + clazz.getName()));
+        });
+    }
+
+    /**
+     * 构建排序 key
+     */
+    private static String buildSortKey(Object nameValue, int headerLevel) {
+        return nameValue.toString() + "0xjava" + headerLevel;
+    }
+
+    /**
+     * 收集 nameField 值到排序模板（带去重）
+     */
+    private static void collectNameFieldValues(List<?> items, Field nameField, 
+            LinkedHashMap<String, Integer> sortTemplate, int headerLevel) {
+        try {
+            nameField.setAccessible(true);
+            for (Object item : items) {
+                Object nameValue = nameField.get(item);
+                String sortKey = buildSortKey(nameValue, headerLevel);
+                // 只添加不存在的值
+                if (!sortTemplate.containsKey(sortKey)) {
+                    sortTemplate.put(sortKey, sortTemplate.size());
+                }
+            }
+        } catch (IllegalAccessException e) {
+            log.error("收集 nameField 值失败", e);
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
      * 扁平化数据
      * <p>
      * 将包含动态列的数据对象扁平化为单行数据。
@@ -144,111 +193,101 @@ public class DynamicHeaderProcessor {
 
         // 获取第一个元素以确定动态列结构
         T firstElement = data.get(0);
-        List<String> t = new ArrayList<>();
+        // 使用 LinkedHashMap 保证顺序，同时提供 O(1) 查找
+        LinkedHashMap<String, Integer> sortTemplate = new LinkedHashMap<>();
 
         for (T item : data) {
             List<Object> row = new ArrayList<>();
 
-            // 1. 扁平化固定列
+            // 1. 扁平化固定列和动态列（合并处理）
             for (Field field : getAllFields(clazz)) {
                 if (field.isAnnotationPresent(DynamicHeaderMapping.class)) {
-                    try {
-                        field.setAccessible(true);
-                        Object listValue = field.get(item);
-                        DynamicHeaderMapping mapping = field.getAnnotation(DynamicHeaderMapping.class);
-                        if (listValue instanceof List) {
-                            List<?> items = (List<?>) listValue;
-                            if (t.size() == 0){
-                                Object o = items.get(0);
-                                List<Field> itemFields = getAllFields(o.getClass());
-                                Field field1 = itemFields.stream().filter(a -> a.getName().equals(mapping.nameField())).findFirst().get();
-                                field1.setAccessible(true);
-                                items.forEach(a -> {
-                                    try {
-                                        t.add(field1.get(a).toString()+ "0xjava"  + mapping.headerLevel());
-                                    } catch (IllegalAccessException e) {
-                                        throw new RuntimeException(e);
-                                    }
-                                });
-                            }
-                            row.addAll(flattenNestedItems(items, field, 1, mapping.headerLevel(),t));
-                        } else {
-                            // 如果不是列表，根据第一个元素的结构添加 null
-                            Object firstListValue = field.get(firstElement);
-                            if (firstListValue instanceof List) {
-                                List<?> firstItems = (List<?>) firstListValue;
-                                if (!firstItems.isEmpty()) {
-                                    // 计算需要添加的 null 数量
-                                    int nullCount = calculateDynamicFieldCount(firstItems, field);
-                                    for (int i = 0; i < nullCount; i++) {
-                                        row.add(null);
-                                    }
-                                }
-                            } else {
-                                row.add(null);
-                            }
-                        }
-                    } catch (IllegalAccessException e) {
-                        log.error("访问动态列字段失败: {}", field.getName(), e);
-                        row.add(null);
-                    }
+                    // 处理动态列
+                    row.addAll(processDynamicField(item, field, firstElement, sortTemplate));
                     continue;
                 }
 
-                if (!shouldExport(field)) {
-                    continue;
-                }
-
-                try {
-                    field.setAccessible(true);
-                    Object value = field.get(item);
-                    row.add(value);
-                } catch (IllegalAccessException e) {
-                    log.error("访问字段失败: {}", field.getName(), e);
-                    row.add(null);
+                // 处理固定列
+                if (shouldExport(field)) {
+                    row.add(getFieldValueSafely(field, item));
                 }
             }
-
-            // 2. 扁平化动态列（支持多层嵌套）
-//            for (Field field : getAllFields(clazz)) {
-//                if (!field.isAnnotationPresent(DynamicHeaderMapping.class)) {
-//                    continue;
-//                }
-//
-//                try {
-//                    field.setAccessible(true);
-//                    Object listValue = field.get(item);
-//
-//                    if (listValue instanceof List) {
-//                        List<?> items = (List<?>) listValue;
-//                        DynamicHeaderMapping mapping = field.getAnnotation(DynamicHeaderMapping.class);
-//                        row.addAll(flattenNestedItems(items, field, 1, mapping.headerLevel()));
-//                    } else {
-//                        // 如果不是列表，根据第一个元素的结构添加 null
-//                        Object firstListValue = field.get(firstElement);
-//                        if (firstListValue instanceof List) {
-//                            List<?> firstItems = (List<?>) firstListValue;
-//                            if (!firstItems.isEmpty()) {
-//                                // 计算需要添加的 null 数量
-//                                int nullCount = calculateDynamicFieldCount(firstItems, field);
-//                                for (int i = 0; i < nullCount; i++) {
-//                                    row.add(null);
-//                                }
-//                            }
-//                        } else {
-//                            row.add(null);
-//                        }
-//                    }
-//                } catch (IllegalAccessException e) {
-//                    log.error("访问动态列字段失败: {}", field.getName(), e);
-//                    row.add(null);
-//                }
-//            }
 
             flatData.add(row);
         }
 
         return flatData;
+    }
+
+    /**
+     * 处理动态列字段
+     */
+    private static List<Object> processDynamicField(Object item, Field field, 
+            Object firstElement, LinkedHashMap<String, Integer> sortTemplate) {
+        try {
+            field.setAccessible(true);
+            Object listValue = field.get(item);
+            DynamicHeaderMapping mapping = field.getAnnotation(DynamicHeaderMapping.class);
+
+            if (listValue instanceof List) {
+                List<?> items = (List<?>) listValue;
+                
+                // 处理空列表
+                if (items.isEmpty()) {
+                    return Collections.emptyList();
+                }
+                
+                // 第一次遇到时，收集排序模板
+                if (sortTemplate.isEmpty()) {
+                    Field nameField = getCachedNameField(items.get(0).getClass(), mapping.nameField());
+                    collectNameFieldValues(items, nameField, sortTemplate, mapping.headerLevel());
+                }
+
+                return flattenNestedItems(items, field, 1, mapping.headerLevel(), sortTemplate);
+            } else {
+                // 如果不是列表，根据第一个元素的结构添加 null
+                return createNullPlaceholders(firstElement, field);
+            }
+        } catch (IllegalAccessException e) {
+            log.error("访问动态列字段失败: {}", field.getName(), e);
+            return Collections.singletonList(null);
+        }
+    }
+
+    /**
+     * 创建 null 占位符
+     */
+    private static List<Object> createNullPlaceholders(Object firstElement, Field field) {
+        Object firstListValue;
+        try {
+            field.setAccessible(true);
+            firstListValue = field.get(firstElement);
+        } catch (IllegalAccessException e) {
+            log.error("访问第一个元素失败: {}", field.getName(), e);
+            return Collections.singletonList(null);
+        }
+
+        if (firstListValue instanceof List) {
+            List<?> firstItems = (List<?>) firstListValue;
+            if (!firstItems.isEmpty()) {
+                int nullCount = calculateDynamicFieldCount(firstItems, field);
+                return Collections.nCopies(nullCount, null);
+            }
+        }
+        return Collections.singletonList(null);
+    }
+
+    /**
+     * 安全地获取字段值
+     */
+    private static Object getFieldValueSafely(Field field, Object item) {
+        try {
+            field.setAccessible(true);
+            return field.get(item);
+        } catch (IllegalAccessException e) {
+            log.error("访问字段失败: {}", field.getName(), e);
+            return null;
+        }
     }
 
 //    /**
@@ -269,13 +308,15 @@ public class DynamicHeaderProcessor {
     /**
      * 递归扁平化嵌套的动态列数据
      *
-     * @param items     动态列数据列表
-     * @param listField 动态列字段
-     * @param currentLevel 当前层级
-     * @param maxLevel  最大层级
+     * @param items         动态列数据列表
+     * @param listField     动态列字段
+     * @param currentLevel  当前层级
+     * @param maxLevel      最大层级
+     * @param sortTemplate  排序模板
      * @return 扁平化后的动态列数据
      */
-    private static List<Object> flattenNestedItems(List<?> items, Field listField, int currentLevel, int maxLevel,List<String> t) {
+    private static List<Object> flattenNestedItems(List<?> items, Field listField, 
+            int currentLevel, int maxLevel, LinkedHashMap<String, Integer> sortTemplate) {
         List<Object> flatData = new ArrayList<>();
 
         if (items == null || items.isEmpty()) {
@@ -283,79 +324,109 @@ public class DynamicHeaderProcessor {
         }
 
         DynamicHeaderMapping mapping = listField.getAnnotation(DynamicHeaderMapping.class);
-        String nameField = mapping.nameField();
+        String nameFieldName = mapping.nameField();
 
         Class<?> itemClass = items.get(0).getClass();
-        List<Field> itemFields = getExportFields(itemClass);
-        Field field1 = getAllFields(itemClass).stream().filter(a -> a.getName().equals(nameField)).findFirst().get();
-        field1.setAccessible(true);
-        // 获取要导出的字段（排除 nameField）
-        List<Field> exportFields = itemFields.stream()
-                .filter(f -> !f.getName().equals(nameField))
+        List<Field> exportFields = getExportFields(itemClass).stream()
+                .filter(f -> !f.getName().equals(nameFieldName))
                 .toList();
-        items = items.stream().sorted(Comparator.comparing(a ->{
-            try {
-                Object o = field1.get(a) + "0xjava" + mapping.headerLevel();
-                int index=  t.indexOf(o);
-                if (index == -1){
-                    return t.size();
-                }
-                return index;
-            } catch (IllegalAccessException e) {
-                throw new RuntimeException(e);
-            }
-        })).toList();
-        for (Object item : items) {
+
+        // 获取并缓存 nameField
+        Field nameField = getCachedNameField(itemClass, nameFieldName);
+        nameField.setAccessible(true);
+
+        // 按照排序模板对 items 进行排序
+        List<?> sortedItems = sortItemsByTemplate(items, nameField, mapping.headerLevel(), sortTemplate);
+
+        // 处理每个 item
+        for (Object item : sortedItems) {
             for (Field field : exportFields) {
                 DynamicHeaderMapping nestedMapping = field.getAnnotation(DynamicHeaderMapping.class);
 
-                if (nestedMapping != null && List.class.isAssignableFrom(field.getType()) && currentLevel < maxLevel) {
+                if (nestedMapping != null && List.class.isAssignableFrom(field.getType()) 
+                        && currentLevel < maxLevel) {
                     // 有嵌套注解，递归处理
-                    try {
-                        field.setAccessible(true);
-                        Object listValue = field.get(item);
-                        if (listValue instanceof List) {
-                            List<?> nestedData = (List<?>) listValue;
-                            Object o = nestedData.get(0);
-                            List<Field> itemFields1 = getAllFields(o.getClass());
-                            Field field11 = itemFields1.stream().filter(a -> a.getName().equals(nestedMapping.nameField())).findFirst().get();
-                            field11.setAccessible(true);
-                            nestedData.forEach(a -> {
-                                try {
-                                    if (t.indexOf(field11.get(a)) <= 0) {
-                                        t.add(field11.get(a).toString() + "0xjava" +  nestedMapping.headerLevel());
-                                    }
-                                } catch (IllegalAccessException e) {
-                                    throw new RuntimeException(e);
-                                }
-                            });
-
-                            flatData.addAll(flattenNestedItems(
-                                    nestedData,
-                                    field,
-                                    currentLevel + 1,
-                                    nestedMapping.headerLevel(),t
-                            ));
-                        }
-                    } catch (IllegalAccessException e) {
-                        log.error("访问嵌套字段失败: {}", field.getName(), e);
-                    }
+                    processNestedField(item, field, nestedMapping, currentLevel, sortTemplate, flatData);
                 } else {
                     // 无嵌套注解，添加固定值
-                    try {
-                        field.setAccessible(true);
-                        Object value = field.get(item);
-                        flatData.add(value);
-                    } catch (IllegalAccessException e) {
-                        log.error("访问动态项字段失败: {}", field.getName(), e);
-                        flatData.add(null);
-                    }
+                    flatData.add(getFieldValueSafely(field, item));
                 }
             }
         }
 
         return flatData;
     }
+
+    /**
+     * 按照排序模板对 items 进行排序
+     */
+    private static List<?> sortItemsByTemplate(List<?> items, Field nameField, 
+            int headerLevel, LinkedHashMap<String, Integer> sortTemplate) {
+        try {
+            // 预计算排序索引，避免重复计算
+            List<IndexedItem> indexedItems = new ArrayList<>(items.size());
+            for (Object item : items) {
+                Object nameValue = nameField.get(item);
+                String sortKey = buildSortKey(nameValue, headerLevel);
+                Integer index = sortTemplate.get(sortKey);
+                indexedItems.add(new IndexedItem(item, index != null ? index : sortTemplate.size()));
+            }
+
+            // 按索引排序
+            indexedItems.sort(Comparator.comparingInt(IndexedItem::index));
+
+            // 提取排序后的 items
+            return indexedItems.stream()
+                    .map(IndexedItem::item)
+                    .collect(Collectors.toList());
+        } catch (IllegalAccessException e) {
+            log.error("排序 items 失败", e);
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * 处理嵌套字段
+     */
+    private static void processNestedField(Object item, Field field, 
+            DynamicHeaderMapping nestedMapping, int currentLevel, 
+            LinkedHashMap<String, Integer> sortTemplate, List<Object> flatData) {
+        try {
+            field.setAccessible(true);
+            Object listValue = field.get(item);
+
+            if (listValue instanceof List) {
+                List<?> nestedData = (List<?>) listValue;
+                
+                // 处理空列表
+                if (nestedData.isEmpty()) {
+                    return;
+                }
+                
+                // 收集嵌套数据的 nameField 值到排序模板
+                Field nestedNameField = getCachedNameField(
+                        nestedData.get(0).getClass(), nestedMapping.nameField());
+                collectNameFieldValues(nestedData, nestedNameField, 
+                        sortTemplate, nestedMapping.headerLevel());
+
+                // 递归处理嵌套数据
+                flatData.addAll(flattenNestedItems(
+                        nestedData,
+                        field,
+                        currentLevel + 1,
+                        nestedMapping.headerLevel(),
+                        sortTemplate
+                ));
+            }
+        } catch (IllegalAccessException e) {
+            log.error("访问嵌套字段失败: {}", field.getName(), e);
+        }
+    }
+
+    /**
+     * 带索引的包装类，用于排序
+     */
+    private static record IndexedItem(Object item, int index) {}
 
     /**
      * 计算动态列的字段数量
