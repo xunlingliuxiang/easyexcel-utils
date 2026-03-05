@@ -84,12 +84,12 @@ public class DynamicHeaderExportExample {
         // 第二条数据
         List<TestDynamicItem> items2 = new ArrayList<>();
         items2.add(TestDynamicItem.builder()
-                .name("项目C")
+                .name("项目B")
                 .value(150)
                 .remark("良好")
                 .build());
         items2.add(TestDynamicItem.builder()
-                .name("项目D")
+                .name("项目A")
                 .value(180)
                 .remark("优秀")
                 .build());

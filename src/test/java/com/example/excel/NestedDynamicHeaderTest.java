@@ -5,6 +5,7 @@ import com.example.excel.model.EquipmentAttr;
 import com.example.excel.model.EquipmentAttribute;
 import com.example.excel.model.EquipmentCatalog;
 import com.example.excel.model.EquipmentThirdAttr;
+import org.apache.commons.compress.utils.Lists;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -44,14 +45,14 @@ class NestedDynamicHeaderTest {
 
         // 2. 导出
         ExcelExportConfig config = ExcelExportConfig.builder()
-                .fileName("test-nested-dynamic-headers.xlsx")
+                .fileName("test-nested-dynamic-headers-v5.xlsx")
                 .sheetName("设备清单")
                 .build();
 
         exporter.exportWithDynamicHeaders(data, EquipmentCatalog.class, config);
 
         // 3. 验证文件存在
-        File file = new File("test-nested-dynamic-headers.xlsx");
+        File file = new File("test-nested-dynamic-headers-v5.xlsx");
         assertTrue(file.exists(), "导出文件应该存在");
 
         // 4. 清理
@@ -250,133 +251,166 @@ class NestedDynamicHeaderTest {
     }
 
     /**
+     * 创建测试数据
+     *
+     * @return 测试数据列表
+     */
 
-         * 创建测试数据
+    private List<EquipmentCatalog> createTestData() {
 
-         *
+        List<EquipmentCatalog> data = new ArrayList<>();
 
-         * @return 测试数据列表
 
-         */
+        // 设备1：功率和转速，每个有嵌套的 111、222 属性
+        List<EquipmentAttribute> attrs1 = new ArrayList<>();
+        attrs1.add(EquipmentAttribute.builder()
+                .attributeName("功率")
+                .attributeValue("100W")
+                .unit("瓦特")
+                .attrs(Arrays.asList(
+                        EquipmentAttr.builder()
+                                .attributeName("bbb")
+                                .attributeValue("b")
+                                .unit("瓦特b1")
+                                .attrs(Arrays.asList(EquipmentThirdAttr.builder()
+                                                .attrName("kkk")
+                                                .attrValue("k")
+                                                .unit("瓦特23k")
+                                                .build(),
+                                        EquipmentThirdAttr.builder()
+                                                .attrName("kkk1")
+                                                .attrValue("k1")
+                                                .unit("瓦特23k1")
+                                                .build()))
+                                .build(),
 
-        private List<EquipmentCatalog> createTestData() {
+                        EquipmentAttr.builder()
+                                .attributeName("ccc")
+                                .attributeValue("c")
+                                .unit("瓦特2")
+                                .attrs(Arrays.asList(EquipmentThirdAttr.builder()
+                                                .attrName("fff")
+                                                .attrValue("f")
+                                                .unit("瓦特23").build(),
+                                        EquipmentThirdAttr.builder()
+                                                .attrName("fff1")
+                                                .attrValue("f1")
+                                                .unit("瓦特23f1").build()))
+                                .build()
+                ))
+                .build());
+        attrs1.add(EquipmentAttribute.builder()
+                .attributeName("转速")
+                .attributeValue("1200rpm")
+                .unit("转/分钟")
+                .attrs(Arrays.asList(
+                        EquipmentAttr.builder()
+                                .attributeName("ddd")
+                                .attributeValue("d")
+                                .unit("转/分钟1")
+                                .attrs(Arrays.asList(EquipmentThirdAttr.builder()
+                                        .attrName("jjj")
+                                        .attrValue("1300rpm3")
+                                        .unit("转/分钟3")
+                                        .build()))
+                                .build(),
 
-            List<EquipmentCatalog> data = new ArrayList<>();
+                        EquipmentAttr.builder()
+                                .attributeName("eee")
+                                .attributeValue("e")
+                                .unit("转/分钟1")
+                                .attrs(Arrays.asList(EquipmentThirdAttr.builder()
+                                        .attrName("zzz")
+                                        .attrValue("z")
+                                        .unit("转/分钟4")
+                                        .build()))
+                                .build()
+                ))
+                .build());
+        data.add(EquipmentCatalog.builder()
+                .equipmentId("EQ001")
+                .equipmentName("电风扇")
+                .equipmentType("家用电器")
+                .attributes(attrs1)
+                .build());
 
-    
+        // 设备1：功率和转速，每个有嵌套的 111、222 属性
 
-            // 设备1：功率和转速，每个有嵌套的 111、222 属性
+        List<EquipmentAttribute> attrs2 = new ArrayList<>();
 
-            List<EquipmentAttribute> attrs1 = new ArrayList<>();
+        attrs2.add(EquipmentAttribute.builder()
+                .attributeName("功率")
+                .attributeValue("100W2")
+                .unit("瓦特2")
+                .attrs(Arrays.asList(
+                        EquipmentAttr.builder()
+                                .attributeName("ccc")
+                                .attributeValue("c")
+                                .unit("瓦特1")
+                                .attrs(Arrays.asList(EquipmentThirdAttr.builder()
+                                        .attrName("fff1")
+                                        .attrValue("f1")
+                                        .unit("瓦特23f1")
+                                        .build(),
+                                        EquipmentThirdAttr.builder()
+                                                .attrName("fff")
+                                                .attrValue("f")
+                                                .unit("瓦特23f")
+                                                .build()))
+                                .build(),
 
-            attrs1.add(EquipmentAttribute.builder()
+                        EquipmentAttr.builder()
+                                .attributeName("bbb")
+                                .attributeValue("b")
+                                .unit("瓦特2")
+                                .attrs(Arrays.asList(EquipmentThirdAttr.builder()
+                                        .attrName("kkk1")
+                                        .attrValue("k1")
+                                        .unit("瓦特23k1").build(),
+                                        EquipmentThirdAttr.builder()
+                                                .attrName("kkk")
+                                                .attrValue("k")
+                                                .unit("瓦特23k").build()))
+                                .build()
+                ))
+                .build());
+        attrs2.add(EquipmentAttribute.builder()
+                .attributeName("转速")
+                .attributeValue("1200rpm")
+                .unit("转/分钟")
+                .attrs(Arrays.asList(
+                        EquipmentAttr.builder()
+                                .attributeName("eee")
+                                .attributeValue("e")
+                                .unit("转/分钟1")
+                                .attrs(Arrays.asList(EquipmentThirdAttr.builder()
+                                        .attrName("zzz")
+                                        .attrValue("z")
+                                        .unit("转/分钟3")
+                                        .build()))
+                                .build(),
 
-                    .attributeName("功率")
+                        EquipmentAttr.builder()
+                                .attributeName("ddd")
+                                .attributeValue("d")
+                                .unit("转/分钟1")
+                                .attrs(Arrays.asList(EquipmentThirdAttr.builder()
+                                        .attrName("jjj")
+                                        .attrValue("j")
+                                        .unit("转/分钟4")
+                                        .build()))
+                                .build()
+                ))
+                .build());
+        data.add(EquipmentCatalog.builder()
+                .equipmentId("EQ002")
+                .equipmentName("电风扇2")
+                .equipmentType("家用电器2")
+                .attributes(attrs2)
+                .build());
 
-                    .attributeValue("100W")
-
-                    .unit("瓦特")
-
-                    .attrs(Arrays.asList(
-
-                            EquipmentAttr.builder()
-
-                                    .attributeName("bbb")
-
-                                    .attributeValue("200W1")
-
-                                    .unit("瓦特1")
-                                    .attrs(Collections.singletonList(EquipmentThirdAttr.builder()
-                                            .attrName("kkk")
-                                            .attrValue("400W23")
-                                            .unit("瓦特23")
-                                            .build()))
-
-                                    .build(),
-
-                            EquipmentAttr.builder()
-
-                                    .attributeName("ccc")
-
-                                    .attributeValue("300W1")
-
-                                    .unit("瓦特2")
-                                    .attrs(Collections.singletonList(EquipmentThirdAttr.builder()
-                                            .attrName("fff")
-                                            .attrValue("400W23")
-                                            .unit("瓦特23")
-                                            .build()))
-
-                                    .build()
-
-                    ))
-
-                    .build());
-
-    
-
-            attrs1.add(EquipmentAttribute.builder()
-
-                    .attributeName("转速")
-
-                    .attributeValue("1200rpm")
-
-                    .unit("转/分钟")
-
-                    .attrs(Arrays.asList(
-
-                            EquipmentAttr.builder()
-
-                                    .attributeName("ddd")
-
-                                    .attributeValue("1300rpm1")
-
-                                    .unit("转/分钟1")
-                                    .attrs(Collections.singletonList(EquipmentThirdAttr.builder()
-                                            .attrName("jjj")
-                                            .attrValue("1300rpm3")
-                                            .unit("转/分钟3")
-                                            .build()))
-
-                                    .build(),
-
-                            EquipmentAttr.builder()
-
-                                    .attributeName("eee")
-
-                                    .attributeValue("1400rpm1")
-
-                                    .unit("转/分钟1")
-                                    .attrs(Collections.singletonList(EquipmentThirdAttr.builder()
-                                            .attrName("zzz")
-                                            .attrValue("1300rpm4")
-                                            .unit("转/分钟4")
-                                            .build()))
-
-                                    .build()
-
-                    ))
-
-                    .build());
-
-    
-
-            data.add(EquipmentCatalog.builder()
-
-                    .equipmentId("EQ001")
-
-                    .equipmentName("电风扇")
-
-                    .equipmentType("家用电器")
-
-                    .attributes(attrs1)
-
-                    .build());
-
-    
-
-            return data;
-
-        }
+        return data;
 
     }
+
+}
