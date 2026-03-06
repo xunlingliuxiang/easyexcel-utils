@@ -144,6 +144,12 @@ public class DynamicHeaderProcessor {
     }
 
     /**
+     * 层级结构，记录每个 sortKey 对应的子级 sortKey 列表
+     * Key: 父级的 sortKey，Value: 子级的 sortKey 列表（按顺序）
+     */
+    private static final Map<String, List<String>> HIERARCHY_CACHE = new ConcurrentHashMap<>();
+
+    /**
      * 构建排序 key
      */
     private static String buildSortKey(Object nameValue, int headerLevel) {
@@ -168,6 +174,101 @@ public class DynamicHeaderProcessor {
         } catch (IllegalAccessException e) {
             log.error("收集 nameField 值失败", e);
             throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * 递归收集所有层级的 nameField 值到排序模板
+     * 基于第一行数据构建完整的排序模板
+     */
+    private static void collectAllNameFieldValuesRecursively(List<?> items, Field listField, 
+            LinkedHashMap<String, Integer> sortTemplate, int currentLevel, int maxLevel) {
+        // 清空层级缓存，确保每次导出都是全新的
+        HIERARCHY_CACHE.clear();
+        collectAllNameFieldValuesRecursivelyInternal(items, listField, sortTemplate, currentLevel, maxLevel, null);
+    }
+
+    /**
+     * 递归收集所有层级的 nameField 值到排序模板（内部方法，带父级 sortKey）
+     */
+    private static void collectAllNameFieldValuesRecursivelyInternal(List<?> items, Field listField, 
+            LinkedHashMap<String, Integer> sortTemplate, int currentLevel, int maxLevel, String parentSortKey) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+
+        DynamicHeaderMapping mapping = listField.getAnnotation(DynamicHeaderMapping.class);
+        String nameFieldName = mapping.nameField();
+        int headerLevel = mapping.headerLevel();
+
+        Class<?> itemClass = items.get(0).getClass();
+        List<Field> exportFields = getExportFields(itemClass).stream()
+                .filter(f -> !f.getName().equals(nameFieldName))
+                .toList();
+
+        // 获取并缓存 nameField
+        Field nameField = getCachedNameField(itemClass, nameFieldName);
+        nameField.setAccessible(true);
+
+        // 收集当前层级的 nameField 值，并记录层级关系
+        List<String> currentLevelKeys = new ArrayList<>();
+        for (Object item : items) {
+            try {
+                Object nameValue = nameField.get(item);
+                String sortKey = buildSortKey(nameValue, headerLevel);
+                // 只添加不存在的值到 sortTemplate
+                if (!sortTemplate.containsKey(sortKey)) {
+                    sortTemplate.put(sortKey, sortTemplate.size());
+                    log.debug("添加当前层级 key: {} (headerLevel={}, parent={})", sortKey, headerLevel, parentSortKey);
+                }
+                // 无论是否已存在于 sortTemplate，都添加到 currentLevelKeys 以记录层级关系
+                currentLevelKeys.add(sortKey);
+            } catch (IllegalAccessException e) {
+                log.error("获取 nameField 值失败", e);
+            }
+        }
+
+        // 记录层级关系：parentSortKey -> 当前层级的所有 key
+        if (parentSortKey != null && !currentLevelKeys.isEmpty()) {
+            HIERARCHY_CACHE.put(parentSortKey, currentLevelKeys);
+        }
+
+        // 递归处理嵌套列表
+        if (currentLevel < maxLevel) {
+            for (Field field : exportFields) {
+                DynamicHeaderMapping nestedMapping = field.getAnnotation(DynamicHeaderMapping.class);
+
+                if (nestedMapping != null && List.class.isAssignableFrom(field.getType())) {
+                    // 对于每个 item，收集其嵌套列表的 nameField 值
+                    for (Object item : items) {
+                        try {
+                            field.setAccessible(true);
+                            Object listValue = field.get(item);
+
+                            if (listValue instanceof List && !((List<?>) listValue).isEmpty()) {
+                                List<?> nestedData = (List<?>) listValue;
+                                
+                                // 获取当前 item 的 sortKey
+                                Object nameValue = nameField.get(item);
+                                String currentSortKey = buildSortKey(nameValue, headerLevel);
+                                
+                                log.debug("递归处理嵌套列表: field={}, nestedData.size={}, parentKey={}", 
+                                        field.getName(), nestedData.size(), currentSortKey);
+                                collectAllNameFieldValuesRecursivelyInternal(
+                                        nestedData,
+                                        field,
+                                        sortTemplate,
+                                        currentLevel + 1,
+                                        nestedMapping.headerLevel(),
+                                        currentSortKey
+                                );
+                            }
+                        } catch (IllegalAccessException e) {
+                            log.error("访问嵌套字段失败: {}", field.getName(), e);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -234,13 +335,15 @@ public class DynamicHeaderProcessor {
                 
                 // 处理空列表
                 if (items.isEmpty()) {
+                    log.debug("处理空列表: field={}", field.getName());
                     return Collections.emptyList();
                 }
                 
-                // 第一次遇到时，收集排序模板
+                // 第一次遇到时，递归收集所有层级的 nameField 值到排序模板
                 if (sortTemplate.isEmpty()) {
-                    Field nameField = getCachedNameField(items.get(0).getClass(), mapping.nameField());
-                    collectNameFieldValues(items, nameField, sortTemplate, mapping.headerLevel());
+                    log.debug("开始收集完整的排序模板，基于第一行数据");
+                    collectAllNameFieldValuesRecursively(items, field, sortTemplate, 1, mapping.headerLevel());
+                    log.debug("完整的排序模板构建完成，包含 {} 个 key: {}", sortTemplate.size(), sortTemplate.keySet());
                 }
 
                 return flattenNestedItems(items, field, 1, mapping.headerLevel(), sortTemplate);
@@ -317,6 +420,24 @@ public class DynamicHeaderProcessor {
      */
     private static List<Object> flattenNestedItems(List<?> items, Field listField, 
             int currentLevel, int maxLevel, LinkedHashMap<String, Integer> sortTemplate) {
+        return flattenNestedItemsInternal(items, listField, currentLevel, maxLevel, sortTemplate, null, null);
+    }
+
+    /**
+     * 递归扁平化嵌套的动态列数据（内部方法）
+     *
+     * @param items            动态列数据列表
+     * @param listField        动态列字段
+     * @param currentLevel     当前层级
+     * @param maxLevel         最大层级
+     * @param sortTemplate     排序模板
+     * @param parentSortKey    父级的 sortKey（用于过滤）
+     * @param allowedNextKeys  允许处理的下一层级 key 列表（从排序模板收集）
+     * @return 扁平化后的动态列数据
+     */
+    private static List<Object> flattenNestedItemsInternal(List<?> items, Field listField, 
+            int currentLevel, int maxLevel, LinkedHashMap<String, Integer> sortTemplate, 
+            String parentSortKey, List<String> allowedNextKeys) {
         List<Object> flatData = new ArrayList<>();
 
         if (items == null || items.isEmpty()) {
@@ -325,6 +446,7 @@ public class DynamicHeaderProcessor {
 
         DynamicHeaderMapping mapping = listField.getAnnotation(DynamicHeaderMapping.class);
         String nameFieldName = mapping.nameField();
+        int headerLevel = mapping.headerLevel();
 
         Class<?> itemClass = items.get(0).getClass();
         List<Field> exportFields = getExportFields(itemClass).stream()
@@ -335,26 +457,156 @@ public class DynamicHeaderProcessor {
         Field nameField = getCachedNameField(itemClass, nameFieldName);
         nameField.setAccessible(true);
 
-        // 按照排序模板对 items 进行排序
-        List<?> sortedItems = sortItemsByTemplate(items, nameField, mapping.headerLevel(), sortTemplate);
+        // 将当前行的 items 转换为 Map，方便查找
+        Map<String, Object> itemMap = new LinkedHashMap<>();
+        try {
+            for (Object item : items) {
+                Object nameValue = nameField.get(item);
+                String sortKey = buildSortKey(nameValue, headerLevel);
+                itemMap.put(sortKey, item);
+            }
+        } catch (IllegalAccessException e) {
+            log.error("构建 itemMap 失败", e);
+            throw new RuntimeException(e);
+        }
 
-        // 处理每个 item
-        for (Object item : sortedItems) {
-            for (Field field : exportFields) {
-                DynamicHeaderMapping nestedMapping = field.getAnnotation(DynamicHeaderMapping.class);
-
-                if (nestedMapping != null && List.class.isAssignableFrom(field.getType()) 
-                        && currentLevel < maxLevel) {
-                    // 有嵌套注解，递归处理
-                    processNestedField(item, field, nestedMapping, currentLevel, sortTemplate, flatData);
-                } else {
-                    // 无嵌套注解，添加固定值
-                    flatData.add(getFieldValueSafely(field, item));
+        // 构建当前层级应该处理的 sortKey 列表
+        String currentLevelSuffix = "0xjava" + headerLevel;
+        List<String> keysToProcess;
+        
+        if (allowedNextKeys != null && !allowedNextKeys.isEmpty()) {
+            // 有指定的 key 列表，只处理这些 key
+            keysToProcess = allowedNextKeys;
+        } else {
+            // 没有指定的 key 列表，处理所有当前层级的 key
+            keysToProcess = new ArrayList<>();
+            for (Map.Entry<String, Integer> entry : sortTemplate.entrySet()) {
+                String sortKey = entry.getKey();
+                if (sortKey.endsWith(currentLevelSuffix)) {
+                    keysToProcess.add(sortKey);
                 }
             }
         }
 
+        // 按照排序模板的顺序遍历，确保缺失的列填充 null
+        for (String sortKey : keysToProcess) {
+            Object item = itemMap.get(sortKey);
+
+            if (item == null) {
+                // 当前行缺失这个 nameField 值，填充 null
+                addNullsForMissingItem(exportFields, currentLevel, maxLevel, flatData, sortTemplate, sortKey);
+            } else {
+                // 当前行存在这个 nameField 值，填充其数据
+                addItemDataInternal(item, exportFields, currentLevel, maxLevel, listField, sortTemplate, flatData, sortKey);
+            }
+        }
+
         return flatData;
+    }
+
+    /**
+     * 为缺失的列填充 null
+     */
+    private static void addNullsForMissingItem(List<Field> exportFields, int currentLevel, 
+            int maxLevel, List<Object> flatData, LinkedHashMap<String, Integer> sortTemplate, String parentSortKey) {
+        for (Field field : exportFields) {
+            DynamicHeaderMapping nestedMapping = field.getAnnotation(DynamicHeaderMapping.class);
+
+            if (nestedMapping != null && List.class.isAssignableFrom(field.getType()) 
+                    && currentLevel < maxLevel) {
+                // 有嵌套列表，递归处理：当前行缺失，所以所有子级都填充 null
+                log.debug("缺失的列有嵌套列表，递归填充 null");
+                fillNullsForNestedFields(field, currentLevel, maxLevel, sortTemplate, flatData, parentSortKey);
+            } else {
+                // 无嵌套列表，直接填充 null
+                flatData.add(null);
+                log.debug("填充 null");
+            }
+        }
+    }
+
+    /**
+     * 为现有列填充数据
+     */
+    private static void addItemData(Object item, List<Field> exportFields, int currentLevel, 
+            int maxLevel, Field listField, LinkedHashMap<String, Integer> sortTemplate, 
+            List<Object> flatData) {
+        addItemDataInternal(item, exportFields, currentLevel, maxLevel, listField, sortTemplate, flatData, null);
+    }
+
+    /**
+     * 为现有列填充数据（内部方法）
+     */
+    private static void addItemDataInternal(Object item, List<Field> exportFields, int currentLevel, 
+            int maxLevel, Field listField, LinkedHashMap<String, Integer> sortTemplate, 
+            List<Object> flatData, String parentSortKey) {
+        for (Field field : exportFields) {
+            DynamicHeaderMapping nestedMapping = field.getAnnotation(DynamicHeaderMapping.class);
+
+            if (nestedMapping != null && List.class.isAssignableFrom(field.getType()) 
+                    && currentLevel < maxLevel) {
+                // 有嵌套列表，递归处理
+                log.debug("处理嵌套列表字段: {}", field.getName());
+                processNestedFieldInternal(item, field, nestedMapping, currentLevel, sortTemplate, flatData, parentSortKey);
+            } else {
+                // 无嵌套列表，添加固定值
+                Object value = getFieldValueSafely(field, item);
+                flatData.add(value);
+                log.debug("添加字段值: {} = {}", field.getName(), value);
+            }
+        }
+    }
+
+    /**
+     * 为嵌套列表字段填充 null
+     */
+    private static void fillNullsForNestedFields(Field field, int currentLevel, 
+            int maxLevel, LinkedHashMap<String, Integer> sortTemplate, List<Object> flatData, String parentSortKey) {
+        DynamicHeaderMapping nestedMapping = field.getAnnotation(DynamicHeaderMapping.class);
+
+        // 从 HIERARCHY_CACHE 中获取属于当前父级的子级 key 列表
+        List<String> nextLevelKeys = HIERARCHY_CACHE.getOrDefault(parentSortKey, Collections.emptyList());
+
+        // 获取嵌套对象的导出字段（不包括 nameField）
+        String nameFieldName = nestedMapping.nameField();
+        Class<?> nestedClass = getNestedItemClass(field);
+        if (nestedClass != null) {
+            List<Field> nestedExportFields = getExportFields(nestedClass).stream()
+                    .filter(f -> !f.getName().equals(nameFieldName))
+                    .toList();
+
+            // 对于每个下一层级的 key，为每个字段填充 null
+            for (String key : nextLevelKeys) {
+                for (Field nestedField : nestedExportFields) {
+                    DynamicHeaderMapping deeperMapping = nestedField.getAnnotation(DynamicHeaderMapping.class);
+
+                    if (deeperMapping != null && List.class.isAssignableFrom(nestedField.getType()) 
+                            && currentLevel + 1 < maxLevel) {
+                        // 还有更深的嵌套，继续递归填充 null
+                        fillNullsForNestedFields(nestedField, currentLevel + 1, maxLevel, sortTemplate, flatData, key);
+                    } else {
+                        // 没有更深的嵌套，填充 null
+                        flatData.add(null);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 获取嵌套列表中元素的类类型
+     */
+    private static Class<?> getNestedItemClass(Field field) {
+        try {
+            java.lang.reflect.ParameterizedType genericType = (java.lang.reflect.ParameterizedType) field.getGenericType();
+            java.lang.reflect.Type[] typeArguments = genericType.getActualTypeArguments();
+            if (typeArguments.length > 0 && typeArguments[0] instanceof Class) {
+                return (Class<?>) typeArguments[0];
+            }
+        } catch (Exception e) {
+            log.error("获取嵌套元素类类型失败: {}", field.getName(), e);
+        }
+        return null;
     }
 
     /**
@@ -391,6 +643,15 @@ public class DynamicHeaderProcessor {
     private static void processNestedField(Object item, Field field, 
             DynamicHeaderMapping nestedMapping, int currentLevel, 
             LinkedHashMap<String, Integer> sortTemplate, List<Object> flatData) {
+        processNestedFieldInternal(item, field, nestedMapping, currentLevel, sortTemplate, flatData, null);
+    }
+
+    /**
+     * 处理嵌套字段（内部方法，带父级路径）
+     */
+    private static void processNestedFieldInternal(Object item, Field field, 
+            DynamicHeaderMapping nestedMapping, int currentLevel, 
+            LinkedHashMap<String, Integer> sortTemplate, List<Object> flatData, String parentSortKey) {
         try {
             field.setAccessible(true);
             Object listValue = field.get(item);
@@ -409,13 +670,18 @@ public class DynamicHeaderProcessor {
                 collectNameFieldValues(nestedData, nestedNameField, 
                         sortTemplate, nestedMapping.headerLevel());
 
+                // 从 HIERARCHY_CACHE 中获取属于当前父级的子级 key 列表
+                List<String> allowedNextKeys = HIERARCHY_CACHE.getOrDefault(parentSortKey, Collections.emptyList());
+
                 // 递归处理嵌套数据
-                flatData.addAll(flattenNestedItems(
+                flatData.addAll(flattenNestedItemsInternal(
                         nestedData,
                         field,
                         currentLevel + 1,
                         nestedMapping.headerLevel(),
-                        sortTemplate
+                        sortTemplate,
+                        parentSortKey,
+                        allowedNextKeys
                 ));
             }
         } catch (IllegalAccessException e) {

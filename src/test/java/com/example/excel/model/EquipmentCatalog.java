@@ -33,7 +33,7 @@ public class EquipmentCatalog {
     /**
      * 设备ID
      */
-    @ExcelProperty(value={"设备ID","111"})
+    @ExcelProperty("设备ID")
     private String equipmentId;
 
     /**

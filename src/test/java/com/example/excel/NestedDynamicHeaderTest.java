@@ -1,5 +1,6 @@
 package com.example.excel;
 
+import com.alibaba.excel.EasyExcel;
 import com.example.excel.config.ExcelExportConfig;
 import com.example.excel.model.EquipmentAttr;
 import com.example.excel.model.EquipmentAttribute;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -45,8 +47,8 @@ class NestedDynamicHeaderTest {
 
         // 2. 导出
         ExcelExportConfig config = ExcelExportConfig.builder()
-                .fileName("test-nested-dynamic-headers-v5.xlsx")
-                .sheetName("设备清单")
+                .fileName("test-nested-dynamic-headers-v7.xlsx")
+                .sheetName("Sheet1")
                 .build();
 
         exporter.exportWithDynamicHeaders(data, EquipmentCatalog.class, config);
@@ -217,6 +219,22 @@ class NestedDynamicHeaderTest {
         File file = new File("test-multiple-equipment.xlsx");
         assertTrue(file.exists(), "导出文件应该存在");
 
+        // 读取并打印 Excel 内容
+        List<Map<Integer, String>> excelData = EasyExcel.read(file)
+                .sheet(0)
+                .doReadSync();
+
+        System.out.println("\n\n=== Excel 文件内容 ===");
+        System.out.println("共 " + excelData.size() + " 行数据（包含表头）");
+
+        for (int i = 0; i < excelData.size(); i++) {
+            Map<Integer, String> row = excelData.get(i);
+            System.out.println("\n=== 第 " + (i + 1) + " 行 ===");
+            for (Map.Entry<Integer, String> entry : row.entrySet()) {
+                System.out.println("列 " + entry.getKey() + ": " + entry.getValue());
+            }
+        }
+
         // 清理
 //        file.delete();
     }
@@ -351,12 +369,7 @@ class NestedDynamicHeaderTest {
                                         .attrName("fff1")
                                         .attrValue("f1")
                                         .unit("瓦特23f1")
-                                        .build(),
-                                        EquipmentThirdAttr.builder()
-                                                .attrName("fff")
-                                                .attrValue("f")
-                                                .unit("瓦特23f")
-                                                .build()))
+                                        .build()))
                                 .build(),
 
                         EquipmentAttr.builder()
