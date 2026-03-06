@@ -60,12 +60,7 @@ public class DynamicHeaderProcessor {
         }
 
         // 如果有 @ExcelProperty，导出
-        if (field.isAnnotationPresent(ExcelProperty.class)) {
-            return true;
-        }
-
-        // 否则不导出
-        return false;
+        return field.isAnnotationPresent(ExcelProperty.class);
     }
 
     /**
@@ -97,9 +92,7 @@ public class DynamicHeaderProcessor {
 
             // 构建表头列表
             List<String> headerList = new ArrayList<>();
-            for (String part : headerParts) {
-                headerList.add(part);
-            }
+            Collections.addAll(headerList, headerParts);
 
             headers.add(headerList);
         }
@@ -245,9 +238,7 @@ public class DynamicHeaderProcessor {
                             field.setAccessible(true);
                             Object listValue = field.get(item);
 
-                            if (listValue instanceof List && !((List<?>) listValue).isEmpty()) {
-                                List<?> nestedData = (List<?>) listValue;
-                                
+                            if (listValue instanceof List<?> nestedData && !nestedData.isEmpty()) {
                                 // 获取当前 item 的 sortKey
                                 Object nameValue = nameField.get(item);
                                 String currentSortKey = buildSortKey(nameValue, headerLevel);
@@ -330,9 +321,8 @@ public class DynamicHeaderProcessor {
             Object listValue = field.get(item);
             DynamicHeaderMapping mapping = field.getAnnotation(DynamicHeaderMapping.class);
 
-            if (listValue instanceof List) {
-                List<?> items = (List<?>) listValue;
-                
+            if (listValue instanceof List<?> items) {
+
                 // 处理空列表
                 if (items.isEmpty()) {
                     log.debug("处理空列表: field={}", field.getName());
@@ -370,8 +360,7 @@ public class DynamicHeaderProcessor {
             return Collections.singletonList(null);
         }
 
-        if (firstListValue instanceof List) {
-            List<?> firstItems = (List<?>) firstListValue;
+        if (firstListValue instanceof List<?> firstItems) {
             if (!firstItems.isEmpty()) {
                 int nullCount = calculateDynamicFieldCount(firstItems, field);
                 return Collections.nCopies(nullCount, null);
@@ -656,9 +645,8 @@ public class DynamicHeaderProcessor {
             field.setAccessible(true);
             Object listValue = field.get(item);
 
-            if (listValue instanceof List) {
-                List<?> nestedData = (List<?>) listValue;
-                
+            if (listValue instanceof List<?> nestedData) {
+
                 // 处理空列表
                 if (nestedData.isEmpty()) {
                     return;
@@ -775,7 +763,7 @@ public class DynamicHeaderProcessor {
         List<Field> exportFields = getExportFields(itemClass);
         List<Field> fieldsWithoutNameField = exportFields.stream()
                 .filter(f -> !f.getName().equals(nameField))
-                .collect(Collectors.toList());
+                .toList();
 
         // 为每个 item 构建表头
         for (Object item : data) {
@@ -793,8 +781,7 @@ public class DynamicHeaderProcessor {
                     try {
                         field.setAccessible(true);
                         Object listValue = field.get(item);
-                        if (listValue instanceof List) {
-                            List<?> nestedData = (List<?>) listValue;
+                        if (listValue instanceof List<?> nestedData) {
                             List<List<String>> nestedHeaders = buildNestedHeaders(
                                     nestedData,
                                     field,
